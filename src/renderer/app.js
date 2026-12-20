@@ -352,6 +352,11 @@ async function startRecording(forNote = false) {
   hideBanner();
   $('talkBtn').classList.add('recording');
   $('talkLbl').textContent = 'Stop';
+  if (forNote) {
+    $('noteDictateBtn').textContent = 'Stop Dictating';
+    $('noteDictateBtn').style.background = 'var(--accent)';
+    $('noteDictateBtn').style.borderColor = 'var(--accent)';
+  }
   $('stateLbl').textContent = state?.cfg?.whisperMode ? 'Listening (Whisper Mode)…' : 'Listening…';
   window.voxa.setPillState({ visible: true, status: 'listening', level: 0.1, elapsedSec: 0 });
 
@@ -420,6 +425,9 @@ function resetMicUI(label = 'Ready') {
   cancelPendingStart = false;
   $('talkBtn').classList.remove('recording');
   $('talkLbl').textContent = 'Dictate';
+  $('noteDictateBtn').textContent = 'Dictate Note';
+  $('noteDictateBtn').style.background = '';
+  $('noteDictateBtn').style.borderColor = '';
   $('stateLbl').textContent = label;
   window.voxa.setPillState({ visible: false });
 }
@@ -459,6 +467,9 @@ async function stopRecording() {
   await cleanupAudio();
 
   $('talkBtn').classList.remove('recording');
+  $('noteDictateBtn').textContent = 'Dictate Note';
+  $('noteDictateBtn').style.background = '';
+  $('noteDictateBtn').style.borderColor = '';
   drawIdleWave();
 
   if (durationSec < 0.35 || !blob || blob.size < 1000) {
@@ -552,6 +563,7 @@ function renderHome() {
 
   const hk = cfg.shortcuts?.dictate || cfg.hotkey || 'CommandOrControl+Shift+Space';
   $('homeKeys').innerHTML = renderKeycaps(hk);
+  $('sideKeys').innerHTML = `<span>Press</span> ${renderKeycaps(hk)}`;
 
   const hasKey = Boolean(cfg.groqKey || platformInfo.hasEnvKey);
   $('topStatusPill').className = `status-pill ${hasKey ? '' : 'warn'}`;
@@ -570,7 +582,10 @@ function renderHome() {
   $('sWpm').textContent = String(wpm);
   $('sSaved').textContent = savedFmt;
 
-  $('engCleanup').textContent = cfg.aiClean !== false ? `Balanced · Groq` : 'Raw (off)';
+  const modeLabel = (cfg.mode || 'clean').charAt(0).toUpperCase() + (cfg.mode || 'clean').slice(1);
+  $('engCleanup').textContent = (cfg.aiClean !== false && cfg.mode !== 'raw')
+    ? `${modeLabel} · Groq`
+    : 'Raw (off)';
   const pinned = cfg.pinnedLangs || ['en'];
   $('engLangs').textContent = pinned.length === 1 ? `${pinned[0].toUpperCase()} · Pinned` : `Auto · ${pinned.length} pinned`;
 
@@ -907,7 +922,6 @@ function renderAll() {
   const hasKey = Boolean(cfg.groqKey || platformInfo.hasEnvKey);
   $('keyDot').className = `dot ${hasKey ? 'ok' : 'warn'}`;
   $('keyStatus').textContent = hasKey ? 'Ready to dictate' : 'Key needed';
-  $('hotkeyLbl').textContent = (cfg.shortcuts?.dictate || cfg.hotkey || 'Unset').replace('CommandOrControl', 'Ctrl');
 
   document.querySelectorAll('#modeChips .seg-btn').forEach((c) => {
     c.classList.toggle('active', c.dataset.mode === cfg.mode);
@@ -1139,6 +1153,17 @@ function keyEventToAccelerator(e) {
 
 async function init() {
   state = await window.voxa.loadState();
+  // Restore persisted Groq key / theme from localStorage if userData store was reset or keyring failed
+  const lsKey = (localStorage.getItem('dicta_groq_key') || '').trim();
+  const lsTheme = localStorage.getItem('dicta_theme');
+  const patchCfg = {};
+  if (!state.cfg.groqKey && lsKey) patchCfg.groqKey = lsKey;
+  if (lsTheme && state.cfg.theme !== lsTheme) patchCfg.theme = lsTheme;
+  if (Object.keys(patchCfg).length) {
+    state = await window.voxa.saveState({ cfg: patchCfg });
+  } else if (state.cfg.groqKey && !lsKey) {
+    localStorage.setItem('dicta_groq_key', state.cfg.groqKey);
+  }
   platformInfo = await window.voxa.getPlatformInfo();
   drawIdleWave();
   await populateMics();
@@ -1167,6 +1192,7 @@ async function init() {
   $('viewAllHistBtn').addEventListener('click', () => switchView('history'));
   $('tryNotesBtn').addEventListener('click', () => switchView('notes'));
   $('bannerAction').addEventListener('click', () => switchView('settings'));
+  $('bannerClose').addEventListener('click', hideBanner);
 
   $('talkBtn').addEventListener('click', () => toggleRecording(false));
   $('noteDictateBtn').addEventListener('click', () => toggleRecording(true));
@@ -1248,8 +1274,9 @@ async function init() {
     const btn = e.target.closest('.seg-btn');
     if (!btn) return;
     const theme = btn.dataset.themeVal;
-    state = await window.voxa.saveState({ cfg: { theme } });
+    localStorage.setItem('dicta_theme', theme);
     applyTheme(theme);
+    state = await window.voxa.saveState({ cfg: { theme } });
   });
   if (window.matchMedia) {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -1257,8 +1284,20 @@ async function init() {
     });
   }
 
+  let keySaveTimer = null;
+  $('groqKeyInput').addEventListener('input', (e) => {
+    const key = e.target.value.trim();
+    localStorage.setItem('dicta_groq_key', key);
+    clearTimeout(keySaveTimer);
+    keySaveTimer = setTimeout(async () => {
+      state = await window.voxa.saveState({ cfg: { groqKey: key } });
+      renderHome();
+    }, 250);
+  });
   $('groqKeyInput').addEventListener('change', async (e) => {
-    state = await window.voxa.saveState({ cfg: { groqKey: e.target.value.trim() } });
+    const key = e.target.value.trim();
+    localStorage.setItem('dicta_groq_key', key);
+    state = await window.voxa.saveState({ cfg: { groqKey: key } });
     $('keyVerifyStatus').textContent = '';
     hideBanner();
     renderAll();
@@ -1266,6 +1305,7 @@ async function init() {
   $('verifyKeyBtn').addEventListener('click', async () => {
     const key = $('groqKeyInput').value.trim();
     if (key) {
+      localStorage.setItem('dicta_groq_key', key);
       state = await window.voxa.saveState({ cfg: { groqKey: key } });
       renderAll();
     }
