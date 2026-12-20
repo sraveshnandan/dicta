@@ -43,10 +43,10 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 process.on('uncaughtException', (err) => {
-  console.error('[voxa] Uncaught exception:', err);
+  console.error('[dicta] Uncaught exception:', err);
 });
 process.on('unhandledRejection', (err) => {
-  console.error('[voxa] Unhandled rejection:', err);
+  console.error('[dicta] Unhandled rejection:', err);
 });
 
 const isDev = process.env.VOXA_DEV === '1' || process.argv.includes('--dev');
@@ -396,7 +396,7 @@ ipcMain.handle('shortcuts:setAll', (_, shortcuts) => {
 ipcMain.handle('history:export', async () => {
   const { canceled, filePath } = await dialog.showSaveDialog(mainWin, {
     title: 'Export Dictation History',
-    defaultPath: `voxa-history-${new Date().toISOString().slice(0, 10)}.json`,
+    defaultPath: `dicta-history-${new Date().toISOString().slice(0, 10)}.json`,
     filters: [
       { name: 'JSON', extensions: ['json'] },
       { name: 'Text', extensions: ['txt'] }

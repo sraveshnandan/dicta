@@ -12,7 +12,7 @@ function startElectron() {
   const env = { ...process.env, VOXA_DEV: '1' };
   delete env.ELECTRON_RUN_AS_NODE;
 
-  console.log('[dev] Starting Voxa in dev mode...');
+  console.log('[dev] Starting Dicta in dev mode...');
   child = spawn(electronBin, ['.', '--dev'], {
     cwd: rootDir,
     env,

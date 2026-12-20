@@ -1,29 +1,44 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/icon.svg" width="64" height="64" alt="Dicta">
 
-# Voxa
+# Dicta
 
-Lightweight, cross-platform desktop voice dictation & AI cleanup powered by **Groq** (`whisper-large-v3-turbo` + Groq Chat Completions).
+**Speak messy. Paste polished.**
 
-All speech-to-text and LLM cleanup run on Groq's API so the app stays fast and lightweight on your local machine.
+Lightweight, cross-platform desktop voice dictation & AI cleanup for **Windows**, **macOS**, and **Linux**, powered by **Groq** (`whisper-large-v3-turbo` + Groq Chat Completions).
+
+All speech-to-text and LLM cleanup run on Groq's cloud API using your own key—keeping local CPU and RAM usage minimal.
 
 ## Features
 
-- **Global Hotkey & System Tray:** Press `Ctrl+Shift+Space` (configurable) from anywhere to start/stop dictation.
-- **Floating Pill Overlay:** Compact, click-through, always-on-top live waveform pill while recording.
-- **AI Style Modes:** `Clean`, `Raw`, `Email`, `Code`, `Notes`, and `Custom` prompt.
-- **Command Mode:** Say `"Hey Voxa, <instruction>"` to rewrite highlighted text.
-- **Voice Commands:** `"new line"`, `"new paragraph"`, `"press enter"`.
-- **Personal Dictionary & Snippets:** Fix recurring terms (also sent as Whisper hints) and expand spoken triggers.
-- **Encrypted API Key Storage:** Uses Electron `safeStorage` (or `GROQ_API_KEY` env var).
+- **Global Hotkeys & System Tray:** Press `Ctrl+Shift+Space` (customizable) from any app to start/stop dictation; auto-pastes at your cursor (`Ctrl+V` / `Cmd+V`, and `Ctrl+Shift+V` in Linux terminals).
+- **Always-Warm Mic & Whisper Mode:** Keep mic muted on standby for 0 ms capture start, and boost quiet speech with 3x gain + compressor.
+- **Active-App Tone Matching:** Automatically adapts formatting for IDEs/terminals (`code`), email clients (`email`), and notes apps (`notes`).
+- **History & Diff Inspector:** Split-pane history with `Cleaned | Raw | Changes` word-level diff, `"Why this result"` breakdown, and JSON/TXT export.
+- **Personal Dictionary & Voice Snippets:** Teach custom spellings (injected into Whisper prompt hints) and expand spoken triggers.
+- **Command Mode & Voice Commands:** Say `"Hey Dicta, make this concise"` on highlighted text, or say `"new line"`, `"new paragraph"`, `"press enter"`.
+- **Multi-Language Pinning & Light/Dark Mode:** Pin up to 3 languages + English accuracy boost, with System/Light/Dark themes.
 
 ## Run Locally
 
 ```bash
 npm install
-npm start
+npm run dev      # dev mode with hot-reload & DevTools
+npm start        # production mode
+npm test         # run unit & syntax tests
 ```
 
-## Build Downloadable Installers
+## Website (Next.js)
+
+The promotional website & documentation live in [`web/`](web/):
+
+```bash
+cd web
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # static export to web/out/
+```
+
+## Build Releases (Windows, macOS, Linux)
 
 ```bash
 npm run dist:linux   # AppImage + .deb in dist/
@@ -31,8 +46,6 @@ npm run dist:win     # Windows NSIS installer in dist/
 npm run dist:mac     # macOS DMG in dist/
 ```
 
-## Linux Auto-Paste Note
+## License
 
-Electron automatically copies every dictation to your clipboard. For automatic `Ctrl+V` pasting at your cursor on Linux:
-- **Wayland:** install `wtype` or `ydotool`
-- **X11:** install `xdotool`
+MIT

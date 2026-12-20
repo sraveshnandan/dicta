@@ -1,6 +1,6 @@
-# Voxa Desktop App — Design System & Product Specification
+# Dicta Desktop App — Design System & Product Specification
 
-> Extracted from the 6-screen **Saydraft Desktop App** reference (`01 / 06` – `06 / 06`), adapted for **Voxa** (powered by Groq Whisper + Groq Chat Completions).
+> Extracted from the 6-screen **Saydraft Desktop App** reference (`01 / 06` – `06 / 06`), adapted for **Dicta** (powered by Groq Whisper + Groq Chat Completions).
 
 ---
 
@@ -45,7 +45,7 @@
 
 - **Window:** `1080 × 720` (min `780 × 560`), clean light shell (`#F3F2EE`).
 - **Left Sidebar (`220px` fixed):**
-  - **Brand Header:** Signal orange 8-point asterisk (`*`) + `Voxa` wordmark.
+  - **Brand Header:** Signal orange 8-point asterisk (`*`) + `Dicta` wordmark.
   - **Top Navigation:**
     - `Home`
     - `History`
