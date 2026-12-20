@@ -1,7 +1,15 @@
 'use client';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
-const STEPS = [
+interface CleanupStep {
+  num: string;
+  label: string;
+  raw: ReactNode;
+  clean: ReactNode;
+  chips: Array<[string, boolean]>;
+}
+
+const STEPS: CleanupStep[] = [
   {
     num: '01',
     label: 'Change your mind',
@@ -72,7 +80,7 @@ const STEPS = [
 ];
 
 export default function CleanupDemo() {
-  const [idx, setIdx] = useState(0);
+  const [idx, setIdx] = useState<number>(0);
   const cur = STEPS[idx];
 
   return (

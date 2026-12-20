@@ -2,7 +2,7 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import CleanupDemo from '../components/CleanupDemo';
 
-const LANGUAGES = [
+const LANGUAGES: Array<[string, string]> = [
   ['বাংলা', 'BENGALI'],
   ['العربية', 'ARABIC'],
   ['ภาษาไทย', 'THAI'],

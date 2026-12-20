@@ -2,12 +2,26 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
-export default function Navbar({ active = '' }) {
-  const [theme, setTheme] = useState('light');
+export function DictaMark({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <rect width="64" height="64" rx="15" fill="#181818" />
+      <rect x="1" y="1" width="62" height="62" rx="14" fill="none" stroke="#2E2E2C" strokeWidth="1.5" />
+      <rect x="17" y="26" width="4" height="12" rx="2" fill="#FAF9F6" />
+      <rect x="25" y="19" width="4" height="26" rx="2" fill="#FAF9F6" />
+      <rect x="33" y="23" width="4" height="18" rx="2" fill="#FAF9F6" />
+      <circle cx="45" cy="22" r="4.2" fill="#E85535" />
+      <rect x="43" y="30" width="4" height="12" rx="2" fill="#8A8983" />
+    </svg>
+  );
+}
+
+export default function Navbar({ active = '' }: { active?: string }) {
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
-    const cur = document.documentElement.getAttribute('data-theme') || 'light';
+    const cur = (document.documentElement.getAttribute('data-theme') as 'light' | 'dark') || 'light';
     setTheme(cur);
   }, []);
 
@@ -22,8 +36,8 @@ export default function Navbar({ active = '' }) {
     <header className="nav-wrap">
       <nav className="navbar">
         <Link href="/" className="brand">
+          <DictaMark size={22} />
           <span className="brand-name">dicta</span>
-          <span className="brand-star">*</span>
         </Link>
 
         <div className="nav-links">

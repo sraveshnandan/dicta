@@ -1,7 +1,8 @@
+import type { Metadata } from 'next';
 import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 
-export const metadata = { title: 'Terms of Service — Dicta' };
+export const metadata: Metadata = { title: 'Terms of Service — Dicta' };
 
 export default function TermsPage() {
   return (
