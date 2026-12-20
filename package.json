@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "description": "Lightweight cross-platform voice dictation & AI cleanup powered by Groq.",
   "main": "src/main/main.js",
-  "homepage": "https://github.com/bennettc1213/voxa",
+  "homepage": "https://github.com/sraveshnandan/dicta",
   "author": {
     "name": "Dicta",
     "email": "hello@dicta.app"
