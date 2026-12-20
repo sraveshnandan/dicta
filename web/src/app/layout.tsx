@@ -6,8 +6,9 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 const mono = JetBrains_Mono({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-mono' });
 
 export const metadata: Metadata = {
-  title: 'Dicta — Speak messy. Paste polished.',
-  description: 'Lightweight cross-platform voice dictation & AI cleanup for Windows, macOS, and Linux powered by Groq.'
+  title: 'Dicta — Voice moves faster than typing, everywhere you write.',
+  description:
+    'Lightweight cross-platform voice dictation & AI cleanup for Linux, Windows, and macOS powered by Groq. Speak naturally, paste polished text anywhere.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -16,7 +17,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('dicta_theme');if(!t){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}document.documentElement.setAttribute('data-theme',t);}catch(e){}})();`
+            __html: `(function(){try{var t=localStorage.getItem('dicta_theme')||'dark';var a=localStorage.getItem('dicta_accent')||'ember';document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-accent',a);}catch(e){}})();`,
           }}
         />
         {children}

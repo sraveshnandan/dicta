@@ -49,8 +49,15 @@ class Store {
 
   load() {
     try {
+      // Migrate from legacy ~/.config/voxa/voxa-data.json if needed
       if (!fs.existsSync(this.filePath)) {
-        return this.getPublicState();
+        const legacyPath = path.join(path.dirname(app.getPath('userData')), 'voxa', 'voxa-data.json');
+        if (fs.existsSync(legacyPath)) {
+          fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+          fs.copyFileSync(legacyPath, this.filePath);
+        } else {
+          return this.getPublicState();
+        }
       }
       const raw = fs.readFileSync(this.filePath, 'utf8');
       const parsed = JSON.parse(raw);
@@ -124,9 +131,7 @@ class Store {
     }
 
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-    fs.promises.writeFile(this.filePath, JSON.stringify(toWrite, null, 2), 'utf8').catch((err) => {
-      console.error('Failed to persist store:', err);
-    });
+    fs.writeFileSync(this.filePath, JSON.stringify(toWrite, null, 2), 'utf8');
     return this.getPublicState();
   }
 

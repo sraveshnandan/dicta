@@ -30,37 +30,37 @@
       </div>
 
       <nav class="nav" id="nav">
-        <button class="nav-btn active" data-view="home">
+        <button class="nav-btn active" data-view="home" title="Home">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
           Home
         </button>
-        <button class="nav-btn" data-view="history">
+        <button class="nav-btn" data-view="history" title="History">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
           History
         </button>
-        <button class="nav-btn" data-view="notes">
+        <button class="nav-btn" data-view="notes" title="Notes">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           Notes
         </button>
 
         <div class="nav-section">Personalize</div>
 
-        <button class="nav-btn" data-view="dict">
+        <button class="nav-btn" data-view="dict" title="Dictionary">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           Dictionary
         </button>
-        <button class="nav-btn" data-view="snips">
+        <button class="nav-btn" data-view="snips" title="Snippets">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
           Snippets
         </button>
-        <button class="nav-btn" data-view="style">
+        <button class="nav-btn" data-view="style" title="Style">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
           Style
         </button>
       </nav>
 
       <div class="side-bottom">
-        <button class="nav-btn" data-view="settings" id="settingsNavBtn">
+        <button class="nav-btn" data-view="settings" id="settingsNavBtn" title="Settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
           Settings
         </button>
@@ -82,7 +82,10 @@
     <main class="main">
       <div id="banner" class="banner hidden">
         <span id="bannerText"></span>
-        <button class="btn" id="bannerAction">Settings</button>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button class="btn" id="bannerAction">Settings</button>
+          <button class="btn icon-only" id="bannerClose" aria-label="Dismiss" title="Dismiss">×</button>
+        </div>
       </div>
 
       <!-- 01 HOME -->
@@ -170,7 +173,7 @@
                 <span class="status-pill labs"><span class="dot warn"></span> LABS</span>
               </div>
               <p class="subtitle" style="margin-top:0;margin-bottom:14px;">Capture a thought or call and get clean structured notes afterwards.</p>
-              <button class="btn" id="tryNotesBtn">→ Try it</button>
+              <button class="btn primary" id="tryNotesBtn">Open Notes</button>
             </div>
           </div>
         </div>
@@ -411,14 +414,6 @@
                 <div class="subtitle" style="margin:0;">Show brief notification when dictation completes</div>
               </div>
               <label class="switch"><input id="notifyChk" type="checkbox" /><span class="slider"></span></label>
-            </div>
-            <div class="field" style="margin-top:12px;margin-bottom:0;">
-              <label>Appearance</label>
-              <div class="segmented" id="themeSelector">
-                <button type="button" class="seg-btn active" data-theme-val="system">System</button>
-                <button type="button" class="seg-btn" data-theme-val="light">Light</button>
-                <button type="button" class="seg-btn" data-theme-val="dark">Dark</button>
-              </div>
             </div>
           </div>
 

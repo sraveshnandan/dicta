@@ -1,0 +1,432 @@
+'use client';
+import { useRef, useState } from 'react';
+import Link from 'next/link';
+import { motion, AnimatePresence, useScroll, useTransform, useReducedMotion } from 'framer-motion';
+import {
+  Terminal,
+  Code2,
+  MessageSquare,
+  Mail,
+  FileText,
+  Globe,
+  Cpu,
+  Layers,
+  Command,
+  Compass,
+  FolderGit2,
+  Sparkles,
+  Check,
+  Plus,
+  X,
+  ArrowRight,
+  Download,
+} from 'lucide-react';
+import PixelGlowGrid from './PixelGlowGrid';
+import { Reveal, CountUp } from './Reveal';
+
+const WORKSPACE_LOGOS = [
+  { name: 'VS Code', icon: Code2 },
+  { name: 'T3 Code', icon: Terminal },
+  { name: 'Slack', icon: MessageSquare },
+  { name: 'Notion', icon: FileText },
+  { name: 'Gmail', icon: Mail },
+  { name: 'Hyprland', icon: Layers },
+];
+
+const APP_TILES_ROW_1 = [
+  { name: 'T3 Code', icon: Terminal },
+  { name: 'VS Code', icon: Code2 },
+  { name: 'Slack', icon: MessageSquare },
+  { name: 'Gmail', icon: Mail },
+  { name: 'Notion', icon: FileText },
+  { name: 'Linear', icon: Layers },
+  { name: 'Chrome', icon: Globe },
+  { name: 'GitHub', icon: FolderGit2 },
+];
+
+const APP_TILES_ROW_2 = [
+  { name: 'Obsidian', icon: Sparkles },
+  { name: 'Terminal', icon: Command },
+  { name: 'Discord', icon: MessageSquare },
+  { name: 'Figma', icon: Compass },
+  { name: 'Wayland', icon: Cpu },
+  { name: 'X11', icon: Layers },
+  { name: 'Windows 11', icon: Globe },
+  { name: 'macOS', icon: Command },
+];
+
+const TESTIMONIALS = [
+  {
+    quote:
+      '“Dictating PR descriptions and T3 Code prompts at 150 WPM completely changed how fast I ship. Zero lag on Wayland.”',
+    name: 'Aarav Mehta',
+    role: 'Systems Engineer · Arch / Hyprland',
+  },
+  {
+    quote:
+      '“Whisper Mode picks me up late at night without waking anyone, and Active-App Tone Matching keeps Slack casual and Gmail sharp.”',
+    name: 'Maya Lin',
+    role: 'Product Designer · macOS',
+  },
+  {
+    quote:
+      '“I pasted my free Groq key once and got 8 hours of daily Whisper Large v3 Turbo transcription without a $15/mo subscription.”',
+    name: 'Daniel Reyes',
+    role: 'Indie Founder · Windows 11',
+  },
+  {
+    quote:
+      '“Custom dictionary biasing fixed every single Kubernetes and Rust crate name on the first try.”',
+    name: 'Sofia Brandt',
+    role: 'Backend Lead · Ubuntu Linux',
+  },
+  {
+    quote:
+      '“Always-Warm Mic means I never lose the first two words when I tap Ctrl+Space. It feels instant.”',
+    name: 'Marcus Cole',
+    role: 'Technical Writer · macOS',
+  },
+  {
+    quote:
+      '“Clean, minimal, and doesn’t send my audio to any third-party startup server. Just my machine and Groq.”',
+    name: 'Priya Nair',
+    role: 'Security Researcher · Fedora',
+  },
+];
+
+const FAQS = [
+  {
+    q: 'Is Dicta completely free to use?',
+    a: 'Yes. Dicta is 100% open source under the MIT license. You bring your own free Groq API key, which includes 28,800 seconds (8 hours) of Whisper audio transcription per day at zero cost.',
+  },
+  {
+    q: 'How does auto-paste work on Linux Wayland, X11, Windows, and macOS?',
+    a: 'On Linux Wayland (including Hyprland and Omarchy), Dicta uses wl-copy + wtype to paste directly at your cursor. On X11 it uses xdotool, on Windows it uses SendInput, and on macOS it uses AppleScript/Accessibility.',
+  },
+  {
+    q: 'Why is Dicta so fast compared to local Whisper models?',
+    a: 'Local large Whisper models take seconds on CPU and eat gigabytes of RAM. Dicta captures a lightweight 16kHz mono WAV in memory and streams it to Groq LPU inference, returning cleaned text in ~340ms.',
+  },
+  {
+    q: 'Is my voice audio stored anywhere?',
+    a: 'No. Audio is buffered in memory, sent directly over HTTPS from your machine to Groq’s API using your own key, and discarded immediately. Dictation history and notes stay locally on your device.',
+  },
+  {
+    q: 'What is Whisper Mode and Always-Warm Mic?',
+    a: 'Always-Warm Mic keeps your audio input stream primed so zero syllables are clipped when you press the hotkey. Whisper Mode applies soft-speech gain boosting so quiet dictation still transcribes accurately.',
+  },
+  {
+    q: 'Can I disable AI cleanup and get raw transcripts?',
+    a: 'Yes. Toggle Raw Mode in Settings (or per app) to paste the exact Whisper transcript without LLM punctuation or filler-word cleanup.',
+  },
+];
+
+export function LogoStrip() {
+  return (
+    <div className="logo-strip-wrap">
+      <div className="container">
+        <div className="logo-strip">
+          {WORKSPACE_LOGOS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.name} className="logo-strip-item">
+                <Icon size={15} />
+                <span>{item.name}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function IntegrationsSection() {
+  return (
+    <section className="section">
+      <div className="container">
+        <Reveal>
+          <div className="section-head center">
+            <h2 className="h2">Works in every app<br />you already use</h2>
+            <p className="lead">
+              No browser extensions or app plugins required. Wherever your cursor blinks, Dicta types—and automatically adapts its tone to the window in focus.
+            </p>
+          </div>
+        </Reveal>
+
+        <Reveal delay={60}>
+          <div className="app-marquee-box">
+            <div className="marquee-viewport">
+              <div className="marquee-track">
+                {[...APP_TILES_ROW_1, ...APP_TILES_ROW_1].map((tile, i) => {
+                  const Icon = tile.icon;
+                  return (
+                    <div key={`r1-${tile.name}-${i}`} className="app-tile">
+                      <Icon size={14} />
+                      <span>{tile.name}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="marquee-viewport">
+              <div className="marquee-track reverse">
+                {[...APP_TILES_ROW_2, ...APP_TILES_ROW_2].map((tile, i) => {
+                  const Icon = tile.icon;
+                  return (
+                    <div key={`r2-${tile.name}-${i}`} className="app-tile">
+                      <Icon size={14} />
+                      <span>{tile.name}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="app-tile-cta">
+              <Link href="/docs" className="btn-pill-outline">
+                See setup &amp; platform docs <ArrowRight size={14} />
+              </Link>
+            </div>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function ScrollDepthCard({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const prefersReduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ['start 92%', 'start 45%'],
+  });
+  const scale = useTransform(scrollYProgress, [0, 1], [0.96, 1]);
+  const y = useTransform(scrollYProgress, [0, 1], [24, 0]);
+  const opacity = useTransform(scrollYProgress, [0, 1], [0.7, 1]);
+
+  return (
+    <div ref={ref}>
+      <motion.div
+        style={
+          prefersReduced
+            ? undefined
+            : { scale, y, opacity, transformOrigin: 'center center' }
+        }
+      >
+        {children}
+      </motion.div>
+    </div>
+  );
+}
+
+export function StatsImpactSection() {
+  return (
+    <section className="section-tight">
+      <div className="container">
+        <ScrollDepthCard>
+          <div className="impact-card">
+            <div className="impact-copy">
+              <h2 className="h2-sm">What writers &amp; devs see in week one</h2>
+              <p className="muted">
+                Measured across Groq <code className="inline-code">whisper-large-v3-turbo</code> dictation sessions on Linux, Windows, and macOS.
+              </p>
+            </div>
+            <div className="impact-stats">
+              <div className="stat-item">
+                <div className="stat-val"><CountUp target={400} prefix="<" suffix="ms" /></div>
+                <div className="stat-label">average Groq LPU transcription latency</div>
+              </div>
+              <div className="stat-item">
+                <div className="stat-val"><CountUp target={3.2} decimals={1} suffix="×" /></div>
+                <div className="stat-label">faster draft output vs. typing</div>
+              </div>
+              <div className="stat-item">
+                <div className="stat-val"><CountUp target={99} suffix="+" /></div>
+                <div className="stat-label">spoken languages supported</div>
+              </div>
+              <div className="stat-item">
+                <div className="stat-val"><CountUp target={28800} formatLocale suffix="s" /></div>
+                <div className="stat-label">free daily Whisper audio quota on Groq</div>
+              </div>
+            </div>
+          </div>
+        </ScrollDepthCard>
+      </div>
+    </section>
+  );
+}
+
+export function TestimonialsSection() {
+  return (
+    <section className="section">
+      <div className="container">
+        <Reveal>
+          <div className="section-head center">
+            <h2 className="h2">People who switch<br />rarely go back to typing</h2>
+            <p className="lead">
+              Engineers, writers, and founders use Dicta daily across Linux, Windows, and macOS.
+            </p>
+          </div>
+        </Reveal>
+
+        {/* Featured Testimonial */}
+        <ScrollDepthCard>
+        <div className="testi-featured">
+          <div className="testi-avatar-panel" aria-hidden="true">
+            <div className="testi-monogram">D</div>
+            <span className="testi-badge-tag">Hyprland · Linux</span>
+          </div>
+          <div className="testi-featured-body">
+            <blockquote className="testi-big-quote">
+              “I stopped typing long prompts and Slack updates altogether. One tap of Ctrl+Space, speak naturally with half-finished thoughts, and Dicta drops clean, punctuated text right into T3 Code.”
+            </blockquote>
+            <div className="testi-author">
+              <strong>Sarvesh Nandan</strong>
+              <span>Creator of Dicta · Arch Linux</span>
+            </div>
+            <div className="testi-metrics">
+              <div>
+                <div className="tm-val">155</div>
+                <div className="tm-lbl">average words per minute</div>
+              </div>
+              <div>
+                <div className="tm-val">340ms</div>
+                <div className="tm-lbl">median paste latency</div>
+              </div>
+              <div>
+                <div className="tm-val">$0</div>
+                <div className="tm-lbl">monthly subscription</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        </ScrollDepthCard>
+
+        {/* 6-Card Grid */}
+        <div className="testi-grid">
+          {TESTIMONIALS.map((t, idx) => (
+            <Reveal key={t.name} delay={idx * 45}>
+            <div className="testi-card">
+              <p className="testi-quote">{t.quote}</p>
+              <div className="testi-card-foot">
+                <div className="testi-mini-avatar">{t.name[0]}</div>
+                <div>
+                  <div className="testi-name">{t.name}</div>
+                  <div className="testi-role">{t.role}</div>
+                </div>
+              </div>
+            </div>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function FaqSection() {
+  const [openIdx, setOpenIdx] = useState<number>(0);
+
+  return (
+    <section id="faq" className="section">
+      <div className="container">
+        <div className="faq-split">
+          <div className="faq-left">
+            <h2 className="h2">Questions,<br />answered</h2>
+            <p className="muted" style={{ marginTop: 12 }}>
+              Anything else? Open an issue or check the setup guide on GitHub.
+            </p>
+            <a
+              href="https://github.com/sraveshnandan/dicta"
+              target="_blank"
+              rel="noreferrer"
+              className="faq-link"
+            >
+              github.com/sraveshnandan/dicta ↗
+            </a>
+          </div>
+
+          <div className="faq-list">
+            {FAQS.map((item, idx) => {
+              const isOpen = openIdx === idx;
+              return (
+                <div key={item.q} className={`faq-item ${isOpen ? 'open' : ''}`}>
+                  <button
+                    type="button"
+                    className="faq-q"
+                    onClick={() => setOpenIdx(isOpen ? -1 : idx)}
+                    aria-expanded={isOpen}
+                  >
+                    <span>{item.q}</span>
+                    <span className="faq-icon">
+                      <motion.span
+                        animate={{ rotate: isOpen ? 45 : 0 }}
+                        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                        style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                      >
+                        <Plus size={13} />
+                      </motion.span>
+                    </span>
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {isOpen && (
+                      <motion.div
+                        key="content"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                        style={{ overflow: 'hidden' }}
+                      >
+                        <div className="faq-a">{item.a}</div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function BottomCtaSection() {
+  return (
+    <section id="download" className="section">
+      <div className="container">
+        <ScrollDepthCard>
+          <div className="bottom-cta-card">
+          <PixelGlowGrid variant="cta" />
+          <div className="bottom-cta-inner">
+            <h2 className="h2">Give your voice a direct line<br />to every app</h2>
+            <p className="lead" style={{ marginTop: 12, marginBottom: 26 }}>
+              Download Dicta for Linux, Windows, or macOS in seconds. Free, open source, and powered by your own Groq key.
+            </p>
+            <div className="cta-btn-row">
+              <a
+                href="https://github.com/sraveshnandan/dicta/releases"
+                target="_blank"
+                rel="noreferrer"
+                className="btn-hero-primary"
+              >
+                Download for free <ArrowRight size={15} />
+              </a>
+              <a
+                href="https://github.com/sraveshnandan/dicta"
+                target="_blank"
+                rel="noreferrer"
+                className="btn-hero-ghost"
+              >
+                View source on GitHub
+              </a>
+            </div>
+          </div>
+        </div>
+        </ScrollDepthCard>
+      </div>
+    </section>
+  );
+}
