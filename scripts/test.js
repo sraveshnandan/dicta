@@ -1,0 +1,102 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execSync } = require('node:child_process');
+
+const rootDir = path.resolve(__dirname, '..');
+
+test('All JS files pass Node syntax check', () => {
+  const files = [
+    'src/main/main.js',
+    'src/main/groq.js',
+    'src/main/store.js',
+    'src/main/platform.js',
+    'src/preload/preload.js',
+    'src/renderer/app.js',
+    'src/renderer/audio-processor.js',
+    'scripts/dev.js'
+  ];
+  for (const f of files) {
+    execSync(`node -c "${path.join(rootDir, f)}"`, { stdio: 'pipe' });
+  }
+});
+
+test('groq.js exports expected functions and handles empty API key cleanly', async () => {
+  const groq = require(path.join(rootDir, 'src/main/groq.js'));
+  assert.equal(typeof groq.transcribeAudio, 'function');
+  assert.equal(typeof groq.runCleanupLLM, 'function');
+  assert.equal(typeof groq.verifyApiKey, 'function');
+  assert.equal(typeof groq.prewarmGroqConnection, 'function');
+
+  const res = await groq.verifyApiKey('');
+  assert.equal(res.ok, false);
+  assert.match(res.error, /empty/i);
+
+  const mp = groq.buildMultipartWav({
+    wavBuffer: Buffer.from('RIFFtest'),
+    fields: { model: 'whisper-large-v3-turbo', temperature: '0' }
+  });
+  const mpStr = mp.body.toString('utf8');
+  assert.ok(mpStr.includes(`--${mp.boundary}`));
+  assert.ok(mpStr.includes('name="file"; filename="audio.wav"'));
+  assert.ok(mpStr.includes('RIFFtest'));
+});
+
+test('WAV encoder rejects silence, short taps (< 0.25s), and accepts valid speech', () => {
+  // Extract encodeWav16k from app.js in a clean sandbox
+  const appCode = fs.readFileSync(path.join(rootDir, 'src/renderer/app.js'), 'utf8');
+  const match = appCode.match(/function encodeWav16k\(chunks, inputSampleRate\) \{[\s\S]*?\n\}/);
+  assert.ok(match, 'encodeWav16k should exist in app.js');
+  const encodeWav16k = new Function(`${match[0]}; return encodeWav16k;`)();
+
+  // 1. Short tap (200ms at 48kHz -> 3200 samples at 16kHz < 4800 minimum) -> null
+  const shortChunk = new Float32Array(9600).fill(0.2);
+  assert.equal(encodeWav16k([shortChunk], 48000), null);
+
+  // 2. Dead/muted mic (1s at 48kHz with near-zero signal < 0.0005) -> null
+  const silentChunk = new Float32Array(48000).fill(0.0001);
+  assert.equal(encodeWav16k([silentChunk], 48000), null);
+
+  // 3. Valid speech (1s at 48kHz with 0.25 amplitude sine wave) -> valid RIFF WAV
+  const speechChunk = new Float32Array(48000);
+  for (let i = 0; i < speechChunk.length; i++) {
+    speechChunk[i] = Math.sin(i * 0.05) * 0.25;
+  }
+  const wav = encodeWav16k([speechChunk], 48000);
+  assert.ok(wav instanceof Uint8Array);
+  assert.ok(wav.byteLength > 6400);
+  assert.equal(String.fromCharCode(...wav.slice(0, 4)), 'RIFF');
+  assert.equal(String.fromCharCode(...wav.slice(8, 12)), 'WAVE');
+});
+
+test('HTML & CSS files exist and contain required element IDs', () => {
+  const html = fs.readFileSync(path.join(rootDir, 'src/renderer/index.html'), 'utf8');
+  const requiredIds = [
+    'nav', 'talkBtn', 'wave', 'recentList', 'histList', 'histDetail',
+    'notesList', 'dictList', 'snipList', 'actionsList', 'langGrid', 'wizardBackdrop'
+  ];
+  for (const id of requiredIds) {
+    assert.ok(html.includes(`id="${id}"`), `Missing id="${id}" in index.html`);
+  }
+  const pill = fs.readFileSync(path.join(rootDir, 'src/renderer/pill.html'), 'utf8');
+  assert.ok(pill.includes('onPillUpdate'), 'pill.html must subscribe to onPillUpdate');
+});
+
+test('acceleratorToHyprKey converts Electron accelerators to Hyprland format', () => {
+  const { acceleratorToHyprKey } = require(path.join(rootDir, 'src/main/platform.js'));
+  assert.equal(acceleratorToHyprKey('CommandOrControl+Shift+Space'), 'CTRL+SHIFT+space');
+  assert.equal(acceleratorToHyprKey('Shift+Alt+Z'), 'SHIFT+ALT+Z');
+  assert.equal(acceleratorToHyprKey('Escape'), null);
+});
+
+test('inferToneFromApp maps Linux, Windows, and macOS apps accurately', () => {
+  const { inferToneFromApp } = require(path.join(rootDir, 'src/main/platform.js'));
+  assert.equal(inferToneFromApp({ appName: 'Code', title: 'main.js' }), 'code');
+  assert.equal(inferToneFromApp({ appName: 'WindowsTerminal', title: 'pwsh' }), 'code');
+  assert.equal(inferToneFromApp({ appName: 'iTerm2', title: 'zsh' }), 'code');
+  assert.equal(inferToneFromApp({ appName: 'OUTLOOK', title: 'Inbox' }), 'email');
+  assert.equal(inferToneFromApp({ appName: 'thunderbird', title: 'Compose' }), 'email');
+  assert.equal(inferToneFromApp({ appName: 'Obsidian', title: 'Daily' }), 'notes');
+  assert.equal(inferToneFromApp({ appName: 'Slack', title: '#general' }), null);
+});

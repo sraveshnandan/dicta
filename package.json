@@ -1,0 +1,62 @@
+{
+  "name": "dicta",
+  "productName": "Dicta",
+  "version": "1.0.0",
+  "description": "Lightweight cross-platform voice dictation & AI cleanup powered by Groq.",
+  "main": "src/main/main.js",
+  "homepage": "https://github.com/bennettc1213/voxa",
+  "author": {
+    "name": "Dicta",
+    "email": "hello@dicta.app"
+  },
+  "license": "MIT",
+  "scripts": {
+    "start": "env -u ELECTRON_RUN_AS_NODE electron .",
+    "dev": "node scripts/dev.js",
+    "test": "node --test scripts/test.js",
+    "dist": "electron-builder",
+    "dist:linux": "electron-builder --linux AppImage deb --x64",
+    "dist:win": "electron-builder --win nsis --x64",
+    "dist:mac": "electron-builder --mac dmg"
+  },
+  "build": {
+    "appId": "app.dicta.dictation",
+    "productName": "Dicta",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "icon": "assets/icon.png",
+      "maintainer": "Dicta <hello@dicta.app>",
+      "synopsis": "Voice dictation powered by Groq Whisper"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.productivity"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  }
+}

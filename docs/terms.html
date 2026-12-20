@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terms of Service — Dicta</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav-wrap">
+    <nav class="navbar">
+      <a href="index.html" class="brand"><span class="brand-name">dicta</span><span class="brand-star">*</span></a>
+      <div class="nav-links">
+        <a href="index.html#features">Features</a>
+        <a href="docs.html">Docs</a>
+        <a href="changelog.html">Changelog</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/sraveshnandan/dicta" target="_blank" rel="noreferrer">GitHub ↗</a>
+      </div>
+      <div class="nav-actions">
+        <button id="themeToggleBtn" class="theme-btn" aria-label="Toggle theme">☾</button>
+        <a href="index.html#download" class="btn primary sm">Get Dicta</a>
+        <button id="menuBtn" class="menu-btn" aria-label="Toggle menu">☰</button>
+      </div>
+    </nav>
+    <div class="mobile-menu hidden" id="mobileMenu">
+      <a href="index.html">Home</a>
+      <a href="docs.html">Docs</a>
+      <a href="changelog.html">Changelog</a>
+      <a href="privacy.html">Privacy</a>
+      <a href="terms.html">Terms</a>
+    </div>
+  </header>
+
+  <main class="section container" style="max-width:820px;padding-top:48px;">
+    <div class="eyebrow" style="margin-bottom:10px;">LEGAL</div>
+    <h1 style="font-size:clamp(32px,5vw,48px);letter-spacing:-0.03em;margin-bottom:14px;">Terms of Service</h1>
+    <p class="hero-desc" style="max-width:600px;margin-bottom:32px;">Dicta is open-source software distributed under the MIT License.</p>
+
+    <div class="feat-card" style="margin-bottom:16px;">
+      <h3>1. Open Source License (MIT)</h3>
+      <p>You are free to use, modify, and distribute Dicta in accordance with the MIT License included in the repository.</p>
+    </div>
+    <div class="feat-card" style="margin-bottom:16px;">
+      <h3>2. Bring Your Own API Key</h3>
+      <p>Dicta connects directly to Groq using your own API key. Your usage of Groq's API is subject to Groq's terms of service and rate limits.</p>
+    </div>
+    <div class="feat-card">
+      <h3>3. Disclaimer of Warranty</h3>
+      <p>The software is provided "as is", without warranty of any kind. Always review dictated text before sending sensitive communications.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer container">
+    <span>dicta <span style="color:var(--accent);">*</span> — Speak messy. Paste polished.</span>
+    <div style="display:flex;gap:18px;flex-wrap:wrap;" class="eyebrow">
+      <a href="index.html" style="color:inherit;text-decoration:none;">Home</a>
+      <a href="docs.html" style="color:inherit;text-decoration:none;">Docs</a>
+      <a href="changelog.html" style="color:inherit;text-decoration:none;">Changelog</a>
+      <a href="privacy.html" style="color:inherit;text-decoration:none;">Privacy</a>
+    </div>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1372 @@
+let state = null;
+let platformInfo = { platform: 'linux', isWayland: false, hasEnvKey: false };
+let recording = false;
+let starting = false;
+let cancelPendingStart = false;
+let processing = false;
+let noteDictateMode = false;
+
+let audioCtx = null;
+let mediaStream = null;
+let warmStream = null;
+let mediaRecorder = null;
+let recordedBlobs = [];
+let analyser = null;
+let recStartTime = 0;
+let rafId = 0;
+let lastPillPush = 0;
+
+let selectedHistId = null;
+let histDetailTab = 'changes'; // 'cleaned' | 'raw' | 'changes'
+let histPage = 0;
+const HIST_PAGE_SIZE = 24;
+
+let draftShortcuts = null;
+let recordingActionKey = null;
+let wizardStep = 0;
+
+const LANGUAGES = [
+  { code: 'en', native: 'English', en: 'ENGLISH' },
+  { code: 'bn', native: 'বাংলা', en: 'BENGALI' },
+  { code: 'es', native: 'Español', en: 'SPANISH' },
+  { code: 'fr', native: 'Français', en: 'FRENCH' },
+  { code: 'de', native: 'Deutsch', en: 'GERMAN' },
+  { code: 'pt', native: 'Português', en: 'PORTUGUESE' },
+  { code: 'hi', native: 'हिन्दी', en: 'HINDI' },
+  { code: 'ar', native: 'العربية', en: 'ARABIC' },
+  { code: 'zh', native: '中文', en: 'CHINESE' },
+  { code: 'ja', native: '日本語', en: 'JAPANESE' },
+  { code: 'ko', native: '한국어', en: 'KOREAN' },
+  { code: 'th', native: 'ไทย', en: 'THAI' }
+];
+
+const SHORTCUT_ACTIONS = [
+  { key: 'dictate', label: 'Dictate (Toggle)' },
+  { key: 'pasteLast', label: 'Paste last dictation' },
+  { key: 'openNotes', label: 'Open Notes / Scratchpad' },
+  { key: 'showLastChanges', label: 'Show last changes' },
+  { key: 'commandMode', label: 'Ask about selected text', labs: true },
+  { key: 'cancel', label: 'Cancel', fixed: true }
+];
+
+const $ = (id) => document.getElementById(id);
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function log(msg) {
+  const box = $('diagLog');
+  if (!box) return;
+  const ts = new Date().toLocaleTimeString();
+  box.textContent = `[${ts}] ${msg}\n` + box.textContent.split('\n').slice(0, 60).join('\n');
+}
+
+function showBanner(text, isError = false, actionLabel = 'Settings') {
+  const b = $('banner');
+  $('bannerText').textContent = text;
+  $('bannerAction').textContent = actionLabel;
+  b.classList.toggle('error', isError);
+  b.classList.remove('hidden');
+}
+
+function hideBanner() {
+  $('banner').classList.add('hidden');
+}
+
+function switchView(name) {
+  document.querySelectorAll('.nav-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.view === name);
+  });
+  document.querySelectorAll('.view').forEach((v) => {
+    v.classList.toggle('active', v.id === `v-${name}`);
+  });
+}
+
+function renderKeycaps(acc) {
+  if (!acc) return '<span class="kbd">Unset</span>';
+  return acc
+    .replace('CommandOrControl', 'Ctrl')
+    .split('+')
+    .map((k) => `<span class="kbd">${escapeHtml(k)}</span>`)
+    .join(' ');
+}
+
+function timeAgo(ts) {
+  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (sec < 60) return 'just now';
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min} min ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr} h ago`;
+  return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/* Word-level diff for History 'Changes' tab */
+function computeWordDiffHtml(raw, cleaned) {
+  const a = (raw || '').trim().split(/\s+/).filter(Boolean);
+  const b = (cleaned || '').trim().split(/\s+/).filter(Boolean);
+  if (!a.length) return escapeHtml(cleaned || '');
+  if (raw === cleaned) return escapeHtml(cleaned);
+
+  const m = a.length;
+  const n = b.length;
+  if (m * n > 4000) {
+    return `<span class="diff-del">${escapeHtml(raw)}</span> <span class="diff-add">${escapeHtml(cleaned)}</span>`;
+  }
+
+  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      dp[i][j] = a[i].toLowerCase() === b[j].toLowerCase()
+        ? dp[i + 1][j + 1] + 1
+        : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+
+  const out = [];
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (a[i].toLowerCase() === b[j].toLowerCase()) {
+      out.push(escapeHtml(b[j]));
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      out.push(`<span class="diff-del">${escapeHtml(a[i])}</span>`);
+      i++;
+    } else {
+      out.push(`<span class="diff-add">${escapeHtml(b[j])}</span>`);
+      j++;
+    }
+  }
+  while (i < m) out.push(`<span class="diff-del">${escapeHtml(a[i++])}</span>`);
+  while (j < n) out.push(`<span class="diff-add">${escapeHtml(b[j++])}</span>`);
+  return out.join(' ');
+}
+
+function buildWhyReasons(raw, cleaned) {
+  const reasons = [];
+  if (!raw || raw.trim() === cleaned.trim()) {
+    reasons.push(['No edits needed', 'Transcript was already clean and punctuated.']);
+    return reasons;
+  }
+  const fillers = raw.match(/\b(um|uh|like|you know)\b/gi);
+  if (fillers && fillers.length) {
+    reasons.push(['Removed filler', `Removed ${fillers.slice(0, 3).map((f) => `"${f}"`).join(', ')}`]);
+  }
+  if (/\b(actually|no,|sorry)\b/i.test(raw)) {
+    reasons.push(['Kept your correction', 'Applied your spoken self-correction']);
+  }
+  if (raw !== cleaned) {
+    reasons.push(['Casing and punctuation', 'Formatted capitalization, spacing, and punctuation']);
+  }
+  return reasons;
+}
+
+/* Audio Encoding (16 kHz Mono PCM WAV with Silence Trim) */
+function encodeWav16k(chunks, inputSampleRate) {
+  let totalLen = 0;
+  for (const c of chunks) totalLen += c.length;
+  const merged = new Float32Array(totalLen);
+  let offset = 0;
+  for (const c of chunks) {
+    merged.set(c, offset);
+    offset += c.length;
+  }
+
+  const targetRate = 16000;
+  const ratio = inputSampleRate / targetRate;
+  const outLen = Math.max(1, Math.floor(merged.length / ratio));
+
+  const pad = Math.floor(targetRate * 0.12);
+  let start = 0;
+  let end = outLen - 1;
+  const thresh = 0.0015;
+  while (start < end && Math.abs(merged[Math.floor(start * ratio)] || 0) < thresh) start++;
+  while (end > start && Math.abs(merged[Math.floor(end * ratio)] || 0) < thresh) end--;
+  if (end - start < targetRate * 0.15) {
+    start = 0;
+    end = outLen - 1;
+  } else {
+    start = Math.max(0, start - pad);
+    end = Math.min(outLen - 1, end + pad);
+  }
+
+  const trimmedLen = Math.max(1, end - start + 1);
+  // Reject only dead/muted mics (peak < 0.0005) or ultra-short clips (< 0.3s = 4800 samples at 16kHz)
+  let peak = 0;
+  const pcm = new Int16Array(trimmedLen);
+  for (let i = 0; i < trimmedLen; i++) {
+    const idx = Math.min(merged.length - 1, Math.floor((start + i) * ratio));
+    const raw = merged[idx] || 0;
+    const abs = Math.abs(raw);
+    if (abs > peak) peak = abs;
+    const s = Math.max(-1, Math.min(1, raw));
+    pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+
+  if (trimmedLen < 4800 || peak < 0.0005) {
+    return null;
+  }
+
+  const buf = new ArrayBuffer(44 + pcm.length * 2);
+  const view = new DataView(buf);
+  const writeStr = (off, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+  };
+
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + pcm.length * 2, true);
+  writeStr(8, 'WAVE');
+  view.setUint32(12, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, targetRate, true);
+  view.setUint32(28, targetRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, pcm.length * 2, true);
+
+  let p = 44;
+  for (let i = 0; i < pcm.length; i++, p += 2) {
+    view.setInt16(p, pcm[i], true);
+  }
+  return new Uint8Array(buf);
+}
+
+function drawIdleWave() {
+  const canvas = $('wave');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#d2cfc6';
+  const mid = canvas.height / 2;
+  for (let x = 4; x < canvas.width; x += 8) {
+    ctx.fillRect(x, mid - 1.5, 3, 3);
+  }
+}
+
+function drawLiveWave() {
+  if (!recording || !analyser) return;
+  const canvas = $('wave');
+  const ctx = canvas.getContext('2d');
+  const data = new Uint8Array(analyser.frequencyBinCount);
+  analyser.getByteFrequencyData(data);
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const bars = Math.floor(canvas.width / 8);
+  const mid = canvas.height / 2;
+  let sum = 0;
+
+  for (let i = 0; i < bars; i++) {
+    const val = data[Math.min(data.length - 1, Math.floor((i / bars) * (data.length * 0.6)))] / 255;
+    sum += val;
+    const h = Math.max(3, val * (canvas.height - 4));
+    ctx.fillStyle = val > 0.22 ? '#e85535' : '#52524e';
+    ctx.fillRect(i * 8 + 2, mid - h / 2, 3, h);
+  }
+
+  const now = performance.now();
+  if (now - lastPillPush > 45) {
+    lastPillPush = now;
+    const level = Math.min(1, (sum / bars) * 2.2);
+    const elapsedSec = (now - recStartTime) / 1000;
+    window.voxa.setPillState({ visible: true, status: 'listening', level, elapsedSec });
+  }
+
+  rafId = requestAnimationFrame(drawLiveWave);
+}
+
+async function populateMics() {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const mics = devices.filter((d) => d.kind === 'audioinput');
+    const sel = $('micSelect');
+    const cur = state?.cfg?.micId || 'default';
+    sel.innerHTML = '<option value="default">System Default</option>';
+    mics.forEach((m, idx) => {
+      const opt = document.createElement('option');
+      opt.value = m.deviceId;
+      opt.textContent = m.label || `Microphone ${idx + 1}`;
+      sel.appendChild(opt);
+    });
+    sel.value = cur;
+  } catch (err) {
+    log(`Mic enumeration failed: ${err.message}`);
+  }
+}
+
+async function getMicStream() {
+  const micId = state?.cfg?.micId;
+  const constraints = {
+    audio: {
+      deviceId: micId && micId !== 'default' ? { exact: micId } : undefined,
+      channelCount: 1,
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true
+    }
+  };
+  if (state?.cfg?.warmMic && warmStream) {
+    const tracks = warmStream.getAudioTracks();
+    if (tracks.length && tracks[0].readyState === 'live') {
+      tracks.forEach((t) => (t.enabled = true));
+      return warmStream;
+    }
+  }
+  const stream = await navigator.mediaDevices.getUserMedia(constraints);
+  if (state?.cfg?.warmMic) warmStream = stream;
+  return stream;
+}
+
+async function syncWarmMic() {
+  if (state?.cfg?.warmMic) {
+    if (!warmStream || warmStream.getAudioTracks().every((t) => t.readyState !== 'live')) {
+      try {
+        const s = await getMicStream();
+        if (!recording) s.getAudioTracks().forEach((t) => (t.enabled = false));
+      } catch (err) {
+        log(`Warm mic init failed: ${err.message}`);
+      }
+    }
+  } else if (warmStream && !recording) {
+    warmStream.getTracks().forEach((t) => t.stop());
+    warmStream = null;
+  }
+}
+
+async function startRecording(forNote = false) {
+  if (recording || starting || processing) return;
+  const hasKey = Boolean(state?.cfg?.groqKey || platformInfo.hasEnvKey);
+  if (!hasKey) {
+    showBanner('Add your Groq API key in Settings before dictating.', false, 'Open Settings');
+    switchView('settings');
+    return;
+  }
+
+  starting = true;
+  cancelPendingStart = false;
+  noteDictateMode = forNote;
+  hideBanner();
+  $('talkBtn').classList.add('recording');
+  $('talkLbl').textContent = 'Stop';
+  $('stateLbl').textContent = state?.cfg?.whisperMode ? 'Listening (Whisper Mode)…' : 'Listening…';
+  window.voxa.setPillState({ visible: true, status: 'listening', level: 0.1, elapsedSec: 0 });
+
+  try {
+    mediaStream = await getMicStream();
+    if (cancelPendingStart) {
+      await cleanupAudio();
+      resetMicUI('Cancelled');
+      return;
+    }
+    audioCtx = new AudioContext();
+    const source = audioCtx.createMediaStreamSource(mediaStream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+
+    let recordStream = mediaStream;
+    if (state?.cfg?.whisperMode) {
+      const gain = audioCtx.createGain();
+      gain.gain.value = 3.0;
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.value = -24;
+      comp.knee.value = 18;
+      comp.ratio.value = 6;
+      const dest = audioCtx.createMediaStreamDestination();
+      source.connect(gain);
+      gain.connect(comp);
+      comp.connect(analyser);
+      comp.connect(dest);
+      recordStream = dest.stream;
+    } else {
+      source.connect(analyser);
+    }
+
+    if (audioCtx.state === 'suspended') {
+      await audioCtx.resume();
+    }
+
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : 'audio/webm';
+    recordedBlobs = [];
+    mediaRecorder = new MediaRecorder(recordStream, { mimeType });
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) recordedBlobs.push(e.data);
+    };
+    mediaRecorder.start(100);
+
+    starting = false;
+    recording = true;
+    recStartTime = performance.now();
+    drawLiveWave();
+  } catch (err) {
+    starting = false;
+    cancelPendingStart = false;
+    resetMicUI('Ready');
+    window.voxa.setPillState({ visible: true, status: 'error', text: 'No microphone found' });
+    setTimeout(() => window.voxa.setPillState({ visible: false }), 2200);
+    log(`Recording start error: ${err.message}`);
+    showBanner(`Microphone error: ${err.message}`, true);
+    await cleanupAudio();
+  }
+}
+
+function resetMicUI(label = 'Ready') {
+  starting = false;
+  cancelPendingStart = false;
+  $('talkBtn').classList.remove('recording');
+  $('talkLbl').textContent = 'Dictate';
+  $('stateLbl').textContent = label;
+  window.voxa.setPillState({ visible: false });
+}
+
+async function cleanupAudio() {
+  cancelAnimationFrame(rafId);
+  if (audioCtx) {
+    try { await audioCtx.close(); } catch {}
+    audioCtx = null;
+  }
+  if (mediaStream) {
+    if (state?.cfg?.warmMic && mediaStream === warmStream) {
+      mediaStream.getAudioTracks().forEach((t) => (t.enabled = false));
+    } else {
+      mediaStream.getTracks().forEach((t) => t.stop());
+    }
+    mediaStream = null;
+  }
+}
+
+async function stopRecording() {
+  if (!recording) return;
+  recording = false;
+  const durationSec = (performance.now() - recStartTime) / 1000;
+
+  let blob = null;
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    blob = await new Promise((resolve) => {
+      mediaRecorder.onstop = () => {
+        resolve(new Blob(recordedBlobs, { type: mediaRecorder.mimeType || 'audio/webm' }));
+      };
+      mediaRecorder.stop();
+    });
+  }
+  mediaRecorder = null;
+  recordedBlobs = [];
+  await cleanupAudio();
+
+  $('talkBtn').classList.remove('recording');
+  drawIdleWave();
+
+  if (durationSec < 0.35 || !blob || blob.size < 1000) {
+    $('talkLbl').textContent = 'Dictate';
+    $('stateLbl').textContent = 'Too short — hold or speak longer';
+    window.voxa.setPillState({ visible: false });
+    return;
+  }
+
+  const wavBytes = new Uint8Array(await blob.arrayBuffer());
+  log(`Uploading audio: duration=${durationSec.toFixed(2)}s, webmBytes=${wavBytes.byteLength}`);
+
+  processing = true;
+  $('talkBtn').classList.add('processing');
+  $('talkLbl').textContent = 'Writing…';
+  $('stateLbl').textContent = 'Writing it down…';
+  window.voxa.setPillState({ visible: true, status: 'transcribing', text: 'Writing it down' });
+
+  try {
+    const res = await window.voxa.processDictation({
+      wavBytes,
+      filename: 'audio.webm',
+      mimeType: 'audio/webm',
+      durationSec
+    });
+
+    if (res.empty) {
+      $('stateLbl').textContent = 'No speech detected';
+      if (res.reason) log(res.reason);
+      window.voxa.setPillState({ visible: false });
+    } else {
+      state = res.state;
+      selectedHistId = res.entry.id;
+
+      if (noteDictateMode) {
+        const cur = $('noteBodyInput').value;
+        $('noteBodyInput').value = cur ? `${cur}\n${res.entry.text}` : res.entry.text;
+        noteDictateMode = false;
+      }
+
+      const ms = res.timings ? ` · ${res.timings.totalMs}ms` : '';
+      $('stateLbl').textContent = (res.pasteResult?.pasted ? 'Inserted' : 'Copied to clipboard') + ms;
+
+      window.voxa.setPillState({
+        visible: true,
+        status: 'delivered',
+        text: `Inserted`,
+        meta: `${res.entry.words} WORDS`
+      });
+      setTimeout(() => {
+        if (!recording && !processing) window.voxa.setPillState({ visible: false });
+      }, 1500);
+
+      if (res.timings) {
+        const pasteInfo = res.pasteResult?.method ? ` · Paste: ${res.pasteResult.method}` : '';
+        log(`Timings: Whisper ${res.timings.whisperMs}ms · LLM ${res.timings.llmMs}ms · Paste ${res.timings.pasteMs}ms · Total ${res.timings.totalMs}ms${pasteInfo}`);
+      }
+      if (res.cleanupWarning) {
+        log(`AI Polish fallback: ${res.cleanupWarning}`);
+      }
+      renderAll();
+    }
+  } catch (err) {
+    log(`Processing error: ${err.message}`);
+    showBanner(err.message, true);
+    $('stateLbl').textContent = 'Error';
+    window.voxa.setPillState({ visible: true, status: 'error', text: 'Groq error' });
+    setTimeout(() => window.voxa.setPillState({ visible: false }), 2200);
+  } finally {
+    processing = false;
+    $('talkBtn').classList.remove('processing');
+    $('talkLbl').textContent = 'Dictate';
+  }
+}
+
+function toggleRecording(forNote = false) {
+  if (starting) {
+    cancelPendingStart = true;
+    return;
+  }
+  if (recording) stopRecording();
+  else startRecording(forNote);
+}
+
+/* Renderers */
+function renderHome() {
+  const { cfg, hist } = state;
+  const hr = new Date().getHours();
+  const part = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+  $('greeting').textContent = cfg.userName ? `${part}, ${cfg.userName}` : part;
+
+  const hk = cfg.shortcuts?.dictate || cfg.hotkey || 'CommandOrControl+Shift+Space';
+  $('homeKeys').innerHTML = renderKeycaps(hk);
+
+  const hasKey = Boolean(cfg.groqKey || platformInfo.hasEnvKey);
+  $('topStatusPill').className = `status-pill ${hasKey ? '' : 'warn'}`;
+  $('topStatusPill').innerHTML = `<span class="dot ${hasKey ? 'ok' : 'warn'}"></span> ${hasKey ? 'GROQ READY' : 'KEY NEEDED'}`;
+  $('engineBadge').className = `status-pill ${hasKey ? '' : 'warn'}`;
+  $('engineBadge').innerHTML = `<span class="dot ${hasKey ? 'ok' : 'warn'}"></span> ${hasKey ? 'READY' : 'SETUP'}`;
+
+  const totalWords = hist.reduce((s, h) => s + (h.words || 0), 0);
+  const totalSec = hist.reduce((s, h) => s + (h.durationSec || 0), 0);
+  const wpm = totalSec > 0 ? Math.round((totalWords / totalSec) * 60) : 0;
+  const savedMin = Math.max(0, Math.round(totalWords / 40 - totalSec / 60));
+  const savedFmt = savedMin >= 60 ? `${Math.floor(savedMin / 60)}h ${savedMin % 60}m` : `${savedMin}m`;
+
+  $('sWords').textContent = totalWords.toLocaleString();
+  $('sWordsSub').textContent = `Across ${hist.length} dictation${hist.length === 1 ? '' : 's'}`;
+  $('sWpm').textContent = String(wpm);
+  $('sSaved').textContent = savedFmt;
+
+  $('engCleanup').textContent = cfg.aiClean !== false ? `Balanced · Groq` : 'Raw (off)';
+  const pinned = cfg.pinnedLangs || ['en'];
+  $('engLangs').textContent = pinned.length === 1 ? `${pinned[0].toUpperCase()} · Pinned` : `Auto · ${pinned.length} pinned`;
+
+  const DAILY_QUOTA_SEC = 28000;
+  const usedSec = (state.use || []).reduce((s, u) => s + (u.s || 0), 0);
+  const leftSec = Math.max(0, DAILY_QUOTA_SEC - usedSec);
+  const pct = Math.min(100, (usedSec / DAILY_QUOTA_SEC) * 100);
+  $('usageLeftTxt').textContent = `${leftSec.toLocaleString()}s left`;
+  $('usageBar').style.width = `${pct.toFixed(1)}%`;
+  $('usageBar').classList.toggle('high', pct >= 85);
+  $('usageSubTxt').textContent = `${usedSec.toLocaleString()}s used of ${DAILY_QUOTA_SEC.toLocaleString()}s today (${pct.toFixed(1)}%)`;
+
+  const recentBox = $('recentList');
+  const recent = hist.slice(0, 4);
+  if (!recent.length) {
+    recentBox.innerHTML = '<div class="empty-state">No dictations yet. Press your shortcut to start.</div>';
+    return;
+  }
+  recentBox.innerHTML = '';
+  for (const item of recent) {
+    const row = document.createElement('div');
+    row.className = 'recent-row';
+    row.innerHTML = `
+      <div class="mode-icon-box">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </div>
+      <div class="recent-body">
+        <div class="recent-text">${escapeHtml(item.text)}</div>
+        <div class="recent-meta">${escapeHtml(item.appName || item.mode)} · ${escapeHtml(timeAgo(item.ts))} · ${item.words} words</div>
+      </div>
+      <button class="btn icon-only" title="Copy">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      </button>
+    `;
+    row.querySelector('.recent-body').onclick = () => {
+      selectedHistId = item.id;
+      switchView('history');
+      renderHistory();
+    };
+    const copyBtn = row.querySelector('button');
+    copyBtn.onclick = async () => {
+      await window.voxa.writeClipboard(item.text);
+      copyBtn.style.color = 'var(--ok-ink)';
+      setTimeout(() => (copyBtn.style.color = ''), 1000);
+    };
+    recentBox.appendChild(row);
+  }
+}
+
+function formatDateGroup(ts) {
+  const d = new Date(ts);
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return 'TODAY';
+  if (d.toDateString() === yesterday.toDateString()) return 'YESTERDAY';
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase();
+}
+
+function renderHistory() {
+  const q = ($('histSearch').value || '').trim().toLowerCase();
+  const filtered = q ? state.hist.filter((h) => h.text.toLowerCase().includes(q) || (h.raw || '').toLowerCase().includes(q)) : state.hist;
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / HIST_PAGE_SIZE));
+  if (histPage >= totalPages) histPage = totalPages - 1;
+  const startIdx = histPage * HIST_PAGE_SIZE;
+  const pageItems = filtered.slice(startIdx, startIdx + HIST_PAGE_SIZE);
+
+  $('histRange').textContent = filtered.length
+    ? `${startIdx + 1}–${Math.min(startIdx + HIST_PAGE_SIZE, filtered.length)} of ${filtered.length}`
+    : '0 of 0';
+
+  const listEl = $('histList');
+  if (!pageItems.length) {
+    listEl.innerHTML = '<div class="empty-state">No matching dictations.</div>';
+    $('histDetail').innerHTML = '<div class="empty-state">No dictation selected.</div>';
+    return;
+  }
+
+  if (!selectedHistId || !filtered.some((h) => h.id === selectedHistId)) {
+    selectedHistId = pageItems[0].id;
+  }
+
+  listEl.innerHTML = '';
+  let lastGrp = '';
+  for (const item of pageItems) {
+    const grp = formatDateGroup(item.ts);
+    if (grp !== lastGrp) {
+      lastGrp = grp;
+      const lbl = document.createElement('div');
+      lbl.className = 'date-lbl';
+      lbl.textContent = grp;
+      listEl.appendChild(lbl);
+    }
+
+    const row = document.createElement('div');
+    row.className = `hist-item ${item.id === selectedHistId ? 'selected' : ''}`;
+    const t = new Date(item.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    row.innerHTML = `
+      <div class="hist-item-meta">${escapeHtml(item.mode)} · ${escapeHtml(t)} · ${item.words} words</div>
+      <div class="hist-item-preview">${escapeHtml(item.text)}</div>
+    `;
+    row.onclick = () => {
+      selectedHistId = item.id;
+      renderHistory();
+    };
+    listEl.appendChild(row);
+  }
+
+  const sel = filtered.find((h) => h.id === selectedHistId) || pageItems[0];
+  renderHistoryDetail(sel);
+}
+
+function renderHistoryDetail(item) {
+  const box = $('histDetail');
+  if (!item) {
+    box.innerHTML = '<div class="empty-state">Select a dictation.</div>';
+    return;
+  }
+
+  const t = new Date(item.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const raw = item.raw || item.text;
+  let bodyHtml = '';
+  if (histDetailTab === 'raw') {
+    bodyHtml = escapeHtml(raw);
+  } else if (histDetailTab === 'cleaned') {
+    bodyHtml = escapeHtml(item.text);
+  } else {
+    bodyHtml = computeWordDiffHtml(raw, item.text);
+  }
+
+  const reasons = buildWhyReasons(raw, item.text);
+  const reasonsHtml = reasons
+    .map(([k, v]) => `<div class="why-row"><div class="why-label">${escapeHtml(k)}</div><div class="why-desc">${escapeHtml(v)}</div></div>`)
+    .join('');
+
+  box.innerHTML = `
+    <div class="card-header" style="margin-bottom:8px;">
+      <div>
+        <div style="font-weight:600;font-size:14px;">${escapeHtml(item.mode)}</div>
+        <div class="recent-meta">${escapeHtml(formatDateGroup(item.ts))} ${escapeHtml(t)} · ${item.words} words</div>
+      </div>
+      <div class="segmented" id="detailTabs">
+        <button class="seg-btn ${histDetailTab === 'cleaned' ? 'active' : ''}" data-dtab="cleaned">Cleaned</button>
+        <button class="seg-btn ${histDetailTab === 'raw' ? 'active' : ''}" data-dtab="raw">Raw</button>
+        <button class="seg-btn ${histDetailTab === 'changes' ? 'active' : ''}" data-dtab="changes">Changes</button>
+      </div>
+    </div>
+
+    <div class="diff-display">${bodyHtml}</div>
+
+    <div class="why-box">
+      <div class="eyebrow" style="margin-bottom:6px;">Why This Result</div>
+      ${reasonsHtml}
+    </div>
+
+    <div class="detail-footer">
+      <div style="display:flex;gap:8px;">
+        <button id="detPasteBtn" class="btn primary">Paste</button>
+        <button id="detCopyBtn" class="btn">Copy</button>
+        <button id="detAddWordBtn" class="btn">Add a word</button>
+      </div>
+      <button id="detDelBtn" class="btn danger">Delete</button>
+    </div>
+  `;
+
+  box.querySelectorAll('#detailTabs .seg-btn').forEach((b) => {
+    b.onclick = () => {
+      histDetailTab = b.dataset.dtab;
+      renderHistoryDetail(item);
+    };
+  });
+
+  $('detPasteBtn').onclick = () => window.voxa.pasteText(item.text);
+  $('detCopyBtn').onclick = async () => {
+    await window.voxa.writeClipboard(item.text);
+    $('detCopyBtn').textContent = 'Copied';
+    setTimeout(() => ($('detCopyBtn').textContent = 'Copy'), 1200);
+  };
+  $('detAddWordBtn').onclick = () => {
+    $('dictTo').value = item.text.split(/\s+/)[0] || '';
+    switchView('dict');
+  };
+  $('detDelBtn').onclick = async () => {
+    state = await window.voxa.saveState({ hist: state.hist.filter((h) => h.id !== item.id) });
+    selectedHistId = null;
+    renderAll();
+  };
+}
+
+function renderNotes() {
+  const list = $('notesList');
+  const notes = state.notes || [];
+  if (!notes.length) {
+    list.innerHTML = '<div class="empty-state">No saved notes yet.</div>';
+    return;
+  }
+  list.innerHTML = '';
+  for (const n of notes) {
+    const row = document.createElement('div');
+    row.className = 'recent-row';
+    row.innerHTML = `
+      <div class="recent-body">
+        <div class="recent-text">${escapeHtml(n.title || 'Untitled note')}</div>
+        <div class="recent-meta">${escapeHtml(timeAgo(n.ts))} · ${escapeHtml((n.text || '').slice(0, 80))}</div>
+      </div>
+      <button class="btn danger">Delete</button>
+    `;
+    row.querySelector('.recent-body').onclick = () => {
+      $('noteTitleInput').value = n.title || '';
+      $('noteBodyInput').value = n.text || '';
+    };
+    row.querySelector('button').onclick = async () => {
+      state = await window.voxa.saveState({ notes: notes.filter((x) => x.id !== n.id) });
+      renderNotes();
+    };
+    list.appendChild(row);
+  }
+}
+
+function renderShortcuts() {
+  const current = draftShortcuts || { ...(state.cfg.shortcuts || {}) };
+  const list = $('actionsList');
+  list.innerHTML = '';
+
+  for (const act of SHORTCUT_ACTIONS) {
+    const row = document.createElement('div');
+    row.className = 'action-row';
+    const isRec = recordingActionKey === act.key;
+    const badge = act.labs ? `<span class="status-pill labs" style="margin-left:8px;"><span class="dot warn"></span> LABS</span>` : '';
+    row.innerHTML = `
+      <div style="font-weight:500;">${escapeHtml(act.label)}${badge}</div>
+      <div class="action-right">
+        ${isRec
+          ? `<span class="recording-pill">● Press the new keys…</span><button class="link-btn">Cancel</button>`
+          : `<div>${renderKeycaps(current[act.key])}</div>${act.fixed ? '' : '<button class="btn">Change</button>'}`}
+      </div>
+    `;
+    const btn = row.querySelector('button');
+    if (btn) {
+      btn.onclick = () => {
+        recordingActionKey = isRec ? null : act.key;
+        renderShortcuts();
+      };
+    }
+    list.appendChild(row);
+  }
+
+  const saved = state.cfg.shortcuts || {};
+  let diffCount = 0;
+  if (draftShortcuts) {
+    for (const act of SHORTCUT_ACTIONS) {
+      if (draftShortcuts[act.key] !== saved[act.key]) diffCount++;
+    }
+  }
+  const bar = $('unsavedBar');
+  if (diffCount > 0) {
+    $('unsavedText').textContent = `${diffCount} unsaved change${diffCount === 1 ? '' : 's'}`;
+    bar.classList.remove('hidden');
+  } else {
+    bar.classList.add('hidden');
+  }
+}
+
+function renderLanguages() {
+  const pinned = state.cfg.pinnedLangs || ['en'];
+  $('langPinnedHeader').textContent = `Your Languages · ${pinned.length} of 3 Pinned`;
+  const grid = $('langGrid');
+  grid.innerHTML = '';
+
+  for (const lang of LANGUAGES) {
+    const isPinned = pinned.includes(lang.code);
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = `lang-tile ${isPinned ? 'pinned' : ''}`;
+    tile.innerHTML = `
+      <div class="lang-check">✓</div>
+      <div class="lang-native">${escapeHtml(lang.native)}</div>
+      <div class="lang-en">${escapeHtml(lang.en)}</div>
+    `;
+    tile.onclick = async () => {
+      let next;
+      if (isPinned) {
+        if (pinned.length === 1) return; // keep at least 1
+        next = pinned.filter((c) => c !== lang.code);
+      } else {
+        next = pinned.length >= 3 ? [...pinned.slice(1), lang.code] : [...pinned, lang.code];
+      }
+      state = await window.voxa.saveState({ cfg: { pinnedLangs: next } });
+      renderLanguages();
+      renderHome();
+    };
+    grid.appendChild(tile);
+  }
+  $('englishBoostChk').checked = state.cfg.englishBoost !== false;
+}
+
+function renderKeyValueRows(container, rows, keyName, valName, emptyMsg, onDelete) {
+  if (!rows.length) {
+    container.innerHTML = `<div class="empty-state">${escapeHtml(emptyMsg)}</div>`;
+    return;
+  }
+  container.innerHTML = '';
+  for (const r of rows) {
+    const row = document.createElement('div');
+    row.className = 'recent-row';
+    row.innerHTML = `
+      <div class="recent-body">
+        <span style="font-weight:600;">${escapeHtml(r[keyName])}</span>
+        <span style="color:var(--mute);margin:0 6px;">→</span>
+        <span>${escapeHtml(r[valName])}</span>
+      </div>
+      <button class="btn danger">Remove</button>
+    `;
+    row.querySelector('button').onclick = () => onDelete(r);
+    container.appendChild(row);
+  }
+}
+
+function applyTheme(theme = 'system') {
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const resolved = theme === 'system' ? (prefersDark ? 'dark' : 'light') : theme;
+  document.documentElement.setAttribute('data-theme', resolved);
+  document.querySelectorAll('#themeSelector .seg-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.themeVal === theme);
+  });
+}
+
+function renderAll() {
+  if (!state) return;
+  const { cfg, dict, snips } = state;
+  applyTheme(cfg.theme || 'system');
+
+  const hasKey = Boolean(cfg.groqKey || platformInfo.hasEnvKey);
+  $('keyDot').className = `dot ${hasKey ? 'ok' : 'warn'}`;
+  $('keyStatus').textContent = hasKey ? 'Ready to dictate' : 'Key needed';
+  $('hotkeyLbl').textContent = (cfg.shortcuts?.dictate || cfg.hotkey || 'Unset').replace('CommandOrControl', 'Ctrl');
+
+  document.querySelectorAll('#modeChips .seg-btn').forEach((c) => {
+    c.classList.toggle('active', c.dataset.mode === cfg.mode);
+  });
+
+  $('userNameInput').value = cfg.userName || '';
+  $('customPromptInput').value = cfg.customPrompt || '';
+  $('wakeWordInput').value = cfg.wakeWord || 'Dicta';
+  $('groqKeyInput').value = cfg.groqKey || '';
+  $('aiCleanChk').checked = cfg.aiClean !== false;
+  $('autoToneChk').checked = cfg.autoTone !== false;
+  $('whisperModeChk').checked = Boolean(cfg.whisperMode);
+  $('warmMicChk').checked = Boolean(cfg.warmMic);
+  $('autoPasteChk').checked = cfg.autoPaste !== false;
+  $('showPillChk').checked = cfg.showPill !== false;
+  $('notifyChk').checked = cfg.notify !== false;
+
+  const dq = ($('dictSearch').value || '').trim().toLowerCase();
+  const fDict = dq ? dict.filter((d) => d.from.toLowerCase().includes(dq) || d.to.toLowerCase().includes(dq)) : dict;
+  renderKeyValueRows($('dictList'), fDict, 'from', 'to', 'No dictionary words yet.', async (row) => {
+    state = await window.voxa.saveState({ dict: dict.filter((d) => d !== row) });
+    renderAll();
+  });
+
+  const sq = ($('snipSearch').value || '').trim().toLowerCase();
+  const fSnips = sq ? snips.filter((s) => s.trigger.toLowerCase().includes(sq) || s.text.toLowerCase().includes(sq)) : snips;
+  renderKeyValueRows($('snipList'), fSnips, 'trigger', 'text', 'No snippets yet.', async (row) => {
+    state = await window.voxa.saveState({ snips: snips.filter((s) => s !== row) });
+    renderAll();
+  });
+
+  renderHome();
+  renderHistory();
+  renderNotes();
+  renderShortcuts();
+  renderLanguages();
+}
+
+/* Setup Wizard (06 / 06) */
+const WIZARD_STEPS = ['Welcome', 'Microphone', 'Groq Key', 'Shortcut', 'Try it', 'Style'];
+
+function openWizard() {
+  wizardStep = 0;
+  $('wizardBackdrop').classList.remove('hidden');
+  renderWizard();
+}
+
+function renderWizard() {
+  const stepsEl = $('wizardSteps');
+  stepsEl.innerHTML = WIZARD_STEPS.map((name, i) => `
+    <div class="w-step ${i === wizardStep ? 'active' : ''}">
+      <span class="w-step-num">${i < wizardStep ? '✓' : `0${i + 1}`}</span>
+      <span>${name}</span>
+    </div>
+  `).join('');
+
+  $('wizardStepCounter').textContent = `STEP ${wizardStep + 1} OF 6`;
+  $('wizBackBtn').style.visibility = wizardStep === 0 ? 'hidden' : 'visible';
+  $('wizNextBtn').textContent = wizardStep === 5 ? 'Finish' : 'Continue';
+
+  const body = $('wizardContent');
+  if (wizardStep === 0) {
+    body.innerHTML = `
+      <div>
+        <h1 style="margin-bottom:8px;">Welcome to Dicta</h1>
+        <p class="subtitle">Speak naturally in any app. Dicta transcribes via Groq Whisper v3 Turbo and cleans up filler words, self-corrections, and punctuation.</p>
+        <div class="card" style="margin-top:20px;">
+          <div class="field" style="margin-bottom:0;">
+            <label for="wizName">Your first name (optional)</label>
+            <input id="wizName" type="text" value="${escapeHtml(state.cfg.userName || '')}" placeholder="e.g. Sarvesh" />
+          </div>
+        </div>
+      </div>
+    `;
+    $('wizName').onchange = async (e) => {
+      state = await window.voxa.saveState({ cfg: { userName: e.target.value.trim() } });
+    };
+  } else if (wizardStep === 1) {
+    body.innerHTML = `
+      <div>
+        <h1 style="margin-bottom:8px;">Choose your microphone</h1>
+        <p class="subtitle">Select the audio input Dicta should listen to.</p>
+        <div class="card" style="margin-top:20px;">
+          <div class="field" style="margin-bottom:0;">
+            <label for="wizMic">Input device</label>
+            <select id="wizMic">${$('micSelect').innerHTML}</select>
+          </div>
+        </div>
+      </div>
+    `;
+    $('wizMic').value = state.cfg.micId || 'default';
+    $('wizMic').onchange = async (e) => {
+      state = await window.voxa.saveState({ cfg: { micId: e.target.value } });
+    };
+  } else if (wizardStep === 2) {
+    body.innerHTML = `
+      <div>
+        <h1 style="margin-bottom:8px;">Connect Groq API</h1>
+        <p class="subtitle">Your key is encrypted locally and used for Whisper STT + AI Polish.</p>
+        <div class="card" style="margin-top:20px;">
+          <div class="field">
+            <label for="wizKey">Groq API Key</label>
+            <div class="inline-form">
+              <input id="wizKey" type="password" value="${escapeHtml(state.cfg.groqKey || '')}" placeholder="gsk_..." />
+              <button id="wizVerify" class="btn primary" type="button">Verify</button>
+            </div>
+            <div id="wizKeyMsg" class="subtitle"></div>
+          </div>
+          <button id="wizGetKey" class="btn" type="button">Get a free key at console.groq.com</button>
+        </div>
+      </div>
+    `;
+    $('wizGetKey').onclick = () => window.voxa.openExternal('https://console.groq.com/keys');
+    $('wizVerify').onclick = async () => {
+      const k = $('wizKey').value.trim();
+      state = await window.voxa.saveState({ cfg: { groqKey: k } });
+      const res = await window.voxa.verifyGroqKey(k);
+      $('wizKeyMsg').textContent = res.ok ? `Valid ✓ (${res.chatModelsCount} chat models + Whisper)` : res.error;
+    };
+  } else if (wizardStep === 3) {
+    const hk = state.cfg.shortcuts?.dictate || 'CommandOrControl+Shift+Space';
+    body.innerHTML = `
+      <div>
+        <h1 style="margin-bottom:8px;">Your dictation shortcut</h1>
+        <p class="subtitle">Press this shortcut from any app to start and stop recording.</p>
+        <div class="card" style="margin-top:20px;display:flex;align-items:center;justify-content:space-between;">
+          <div>${renderKeycaps(hk)}</div>
+          <button id="wizChangeHk" class="btn" type="button">Change in Settings</button>
+        </div>
+      </div>
+    `;
+    $('wizChangeHk').onclick = () => {
+      $('wizardBackdrop').classList.add('hidden');
+      switchView('settings');
+      document.querySelector('[data-stab="shortcuts"]').click();
+    };
+  } else if (wizardStep === 4) {
+    body.innerHTML = `
+      <div>
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <h1>Try it once</h1>
+          <div class="segmented" id="wizTryMode">
+            <button class="seg-btn active" data-pm="clean">Chat</button>
+            <button class="seg-btn" data-pm="email">Email</button>
+          </div>
+        </div>
+        <p class="subtitle">Practice right here. Nothing leaves or saves to History.</p>
+        <div class="card" style="margin-top:16px;">
+          <input id="wizTryIn" type="text" value="Um, let's meet Tuesday — no, Thursday at three." />
+          <div style="margin-top:10px;display:flex;justify-content:flex-end;">
+            <button id="wizRunTry" class="btn primary" type="button">Polish with Groq →</button>
+          </div>
+          <div id="wizTryOut" class="diff-display" style="font-size:14px;padding:12px 0 4px;">Let's meet Thursday at three.</div>
+        </div>
+      </div>
+    `;
+    let pm = 'clean';
+    body.querySelectorAll('#wizTryMode .seg-btn').forEach((b) => {
+      b.onclick = () => {
+        body.querySelectorAll('#wizTryMode .seg-btn').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        pm = b.dataset.pm;
+      };
+    });
+    $('wizRunTry').onclick = async () => {
+      $('wizTryOut').textContent = 'Polishing…';
+      const r = await window.voxa.practiceCleanup({ rawText: $('wizTryIn').value, mode: pm });
+      $('wizTryOut').textContent = r.ok ? r.cleaned : r.error;
+    };
+  } else {
+    body.innerHTML = `
+      <div>
+        <h1 style="margin-bottom:8px;">Default style</h1>
+        <p class="subtitle">Pick your default tone. You can switch anytime from Style.</p>
+        <div class="card" style="margin-top:20px;">
+          <div class="segmented" id="wizStyleSel">
+            <button class="seg-btn ${state.cfg.mode === 'clean' ? 'active' : ''}" data-m="clean">Clean</button>
+            <button class="seg-btn ${state.cfg.mode === 'email' ? 'active' : ''}" data-m="email">Email</button>
+            <button class="seg-btn ${state.cfg.mode === 'code' ? 'active' : ''}" data-m="code">Code</button>
+            <button class="seg-btn ${state.cfg.mode === 'notes' ? 'active' : ''}" data-m="notes">Notes</button>
+          </div>
+        </div>
+      </div>
+    `;
+    body.querySelectorAll('#wizStyleSel .seg-btn').forEach((b) => {
+      b.onclick = async () => {
+        state = await window.voxa.saveState({ cfg: { mode: b.dataset.m } });
+        renderWizard();
+      };
+    });
+  }
+}
+
+async function renderSystemCaps() {
+  const el = $('sysCaps');
+  if (!el) return;
+  try {
+    const caps = await window.voxa.getPlatformCaps();
+    if (caps.platform === 'linux') {
+      const pasteStatus = caps.canAutoPaste
+        ? `Auto-paste ready (${[caps.wtype && 'wtype', caps.ydotool && 'ydotool', caps.xdotool && 'xdotool'].filter(Boolean).join(', ')})`
+        : 'Clipboard-only (install wtype, ydotool, or xdotool for automatic Ctrl+V)';
+      const clipStatus = caps.wlCopy ? 'wl-copy available' : 'Electron clipboard';
+      el.innerHTML = `Linux${caps.isWayland ? ' (Wayland + XWayland)' : ' (X11)'} · ${clipStatus} · <strong>${escapeHtml(pasteStatus)}</strong>`;
+    } else {
+      el.textContent = `${caps.platform} · Auto-paste ready`;
+    }
+  } catch (err) {
+    el.textContent = `Could not inspect system capabilities: ${err.message}`;
+  }
+}
+
+function keyEventToAccelerator(e) {
+  const mods = [];
+  if (e.ctrlKey || e.metaKey) mods.push('CommandOrControl');
+  if (e.altKey) mods.push('Alt');
+  if (e.shiftKey) mods.push('Shift');
+
+  const ignore = new Set(['Control', 'Shift', 'Alt', 'Meta']);
+  if (ignore.has(e.key)) return null;
+
+  let key = e.key;
+  if (key === ' ') key = 'Space';
+  else if (key.length === 1) key = key.toUpperCase();
+  else if (key.startsWith('Arrow')) key = key.replace('Arrow', '');
+
+  return [...mods, key].join('+');
+}
+
+async function init() {
+  state = await window.voxa.loadState();
+  platformInfo = await window.voxa.getPlatformInfo();
+  drawIdleWave();
+  await populateMics();
+  renderAll();
+  syncWarmMic();
+  renderSystemCaps();
+  log(`Platform: ${platformInfo.platform} (Wayland: ${platformInfo.isWayland})`);
+
+  if (!state.cfg.onboarded && !state.cfg.groqKey && !platformInfo.hasEnvKey) {
+    openWizard();
+  }
+
+  if (localStorage.getItem('voxa_sidebar_collapsed') === '1') {
+    $('appShell').classList.add('sidebar-collapsed');
+  }
+  $('sidebarToggleBtn').addEventListener('click', () => {
+    const collapsed = $('appShell').classList.toggle('sidebar-collapsed');
+    localStorage.setItem('voxa_sidebar_collapsed', collapsed ? '1' : '0');
+  });
+
+  $('nav').addEventListener('click', (e) => {
+    const btn = e.target.closest('.nav-btn');
+    if (btn) switchView(btn.dataset.view);
+  });
+  $('settingsNavBtn').addEventListener('click', () => switchView('settings'));
+  $('viewAllHistBtn').addEventListener('click', () => switchView('history'));
+  $('tryNotesBtn').addEventListener('click', () => switchView('notes'));
+  $('bannerAction').addEventListener('click', () => switchView('settings'));
+
+  $('talkBtn').addEventListener('click', () => toggleRecording(false));
+  $('noteDictateBtn').addEventListener('click', () => toggleRecording(true));
+
+  $('modeChips').addEventListener('click', async (e) => {
+    const chip = e.target.closest('.seg-btn');
+    if (!chip) return;
+    state = await window.voxa.saveState({ cfg: { mode: chip.dataset.mode } });
+    renderAll();
+  });
+
+  $('histSearch').addEventListener('input', () => { histPage = 0; renderHistory(); });
+  $('histPrevBtn').addEventListener('click', () => { if (histPage > 0) { histPage--; renderHistory(); } });
+  $('histNextBtn').addEventListener('click', () => { histPage++; renderHistory(); });
+  $('exportHistBtn').addEventListener('click', () => window.voxa.exportHistory());
+
+  $('dictSearch').addEventListener('input', renderAll);
+  $('snipSearch').addEventListener('input', renderAll);
+
+  $('newNoteBtn').addEventListener('click', () => {
+    $('noteTitleInput').value = '';
+    $('noteBodyInput').value = '';
+  });
+  $('copyNoteBtn').addEventListener('click', () => window.voxa.writeClipboard($('noteBodyInput').value));
+  $('saveNoteBtn').addEventListener('click', async () => {
+    const text = $('noteBodyInput').value.trim();
+    if (!text) return;
+    const title = $('noteTitleInput').value.trim() || text.slice(0, 40);
+    const next = [{ id: `${Date.now()}`, ts: Date.now(), title, text }, ...(state.notes || [])];
+    state = await window.voxa.saveState({ notes: next });
+    renderNotes();
+  });
+
+  $('customPromptInput').addEventListener('change', async (e) => {
+    state = await window.voxa.saveState({ cfg: { customPrompt: e.target.value } });
+  });
+  $('wakeWordInput').addEventListener('change', async (e) => {
+    state = await window.voxa.saveState({ cfg: { wakeWord: e.target.value.trim() || 'Dicta' } });
+  });
+  $('userNameInput').addEventListener('change', async (e) => {
+    state = await window.voxa.saveState({ cfg: { userName: e.target.value.trim() } });
+    renderHome();
+  });
+
+  $('dictForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const from = $('dictFrom').value.trim();
+    const to = $('dictTo').value.trim();
+    if (!from || !to) return;
+    state = await window.voxa.saveState({ dict: [...state.dict, { from, to }] });
+    $('dictFrom').value = '';
+    $('dictTo').value = '';
+    renderAll();
+  });
+
+  $('snipForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const trigger = $('snipTrig').value.trim();
+    const text = $('snipText').value.trim();
+    if (!trigger || !text) return;
+    state = await window.voxa.saveState({ snips: [...state.snips, { trigger, text }] });
+    $('snipTrig').value = '';
+    $('snipText').value = '';
+    renderAll();
+  });
+
+  $('settingsTabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    document.querySelectorAll('#settingsTabs .seg-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.stab;
+    $('stab-general').style.display = tab === 'general' ? 'block' : 'none';
+    $('stab-shortcuts').style.display = tab === 'shortcuts' ? 'block' : 'none';
+    $('stab-languages').style.display = tab === 'languages' ? 'block' : 'none';
+  });
+
+  $('themeSelector').addEventListener('click', async (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn) return;
+    const theme = btn.dataset.themeVal;
+    state = await window.voxa.saveState({ cfg: { theme } });
+    applyTheme(theme);
+  });
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if ((state?.cfg?.theme || 'system') === 'system') applyTheme('system');
+    });
+  }
+
+  $('groqKeyInput').addEventListener('change', async (e) => {
+    state = await window.voxa.saveState({ cfg: { groqKey: e.target.value.trim() } });
+    $('keyVerifyStatus').textContent = '';
+    hideBanner();
+    renderAll();
+  });
+  $('verifyKeyBtn').addEventListener('click', async () => {
+    const key = $('groqKeyInput').value.trim();
+    if (key) {
+      state = await window.voxa.saveState({ cfg: { groqKey: key } });
+      renderAll();
+    }
+    $('keyVerifyStatus').textContent = 'Verifying…';
+    $('keyVerifyStatus').style.color = 'var(--mute)';
+    const res = await window.voxa.verifyGroqKey(key || undefined);
+    if (res.ok) {
+      $('keyVerifyStatus').textContent = `Valid Groq API key ✓ (${res.chatModelsCount} chat models + Whisper available)`;
+      $('keyVerifyStatus').style.color = 'var(--ok-ink)';
+      hideBanner();
+      log(`Groq API key verified (${res.chatModelsCount} chat models).`);
+    } else {
+      $('keyVerifyStatus').textContent = `Invalid key: ${res.error}`;
+      $('keyVerifyStatus').style.color = 'var(--diff-del-ink)';
+    }
+  });
+  $('getGroqKeyBtn').addEventListener('click', () => window.voxa.openExternal('https://console.groq.com/keys'));
+  $('micSelect').addEventListener('change', async (e) => {
+    state = await window.voxa.saveState({ cfg: { micId: e.target.value } });
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (!recordingActionKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === 'Escape') {
+      recordingActionKey = null;
+      renderShortcuts();
+      return;
+    }
+    const acc = keyEventToAccelerator(e);
+    if (!acc) return;
+    if (!draftShortcuts) draftShortcuts = { ...(state.cfg.shortcuts || {}) };
+    draftShortcuts[recordingActionKey] = acc;
+    recordingActionKey = null;
+    renderShortcuts();
+  });
+
+  $('discardShortcutsBtn').addEventListener('click', () => {
+    draftShortcuts = null;
+    renderShortcuts();
+  });
+  $('saveShortcutsBtn').addEventListener('click', async () => {
+    if (!draftShortcuts) return;
+    const res = await window.voxa.setAllShortcuts(draftShortcuts);
+    state = await window.voxa.loadState();
+    draftShortcuts = null;
+    if (!res.ok) showBanner(res.error, true);
+    else hideBanner();
+    renderAll();
+  });
+
+  $('englishBoostChk').addEventListener('change', async (e) => {
+    state = await window.voxa.saveState({ cfg: { englishBoost: e.target.checked } });
+  });
+
+  $('testPillBtn').addEventListener('click', () => {
+    window.voxa.setPillState({ visible: true, status: 'listening', level: 0.7, elapsedSec: 7 });
+    setTimeout(() => window.voxa.setPillState({ visible: false }), 2200);
+  });
+  $('openDataDirBtn').addEventListener('click', () => window.voxa.openDataDir());
+
+  $('openWizardBtn').addEventListener('click', openWizard);
+  $('wizBackBtn').addEventListener('click', () => { if (wizardStep > 0) { wizardStep--; renderWizard(); } });
+  $('wizSkipBtn').addEventListener('click', async () => {
+    state = await window.voxa.saveState({ cfg: { onboarded: true } });
+    $('wizardBackdrop').classList.add('hidden');
+  });
+  $('wizNextBtn').addEventListener('click', async () => {
+    if (wizardStep < 5) {
+      wizardStep++;
+      renderWizard();
+    } else {
+      state = await window.voxa.saveState({ cfg: { onboarded: true } });
+      $('wizardBackdrop').classList.add('hidden');
+      renderAll();
+    }
+  });
+
+  const bindChk = (id, key) => {
+    $(id).addEventListener('change', async (e) => {
+      state = await window.voxa.saveState({ cfg: { [key]: e.target.checked } });
+    });
+  };
+  bindChk('aiCleanChk', 'aiClean');
+  bindChk('autoToneChk', 'autoTone');
+  bindChk('whisperModeChk', 'whisperMode');
+  $('warmMicChk').addEventListener('change', async (e) => {
+    state = await window.voxa.saveState({ cfg: { warmMic: e.target.checked } });
+    syncWarmMic();
+  });
+  bindChk('autoPasteChk', 'autoPaste');
+  bindChk('showPillChk', 'showPill');
+  bindChk('notifyChk', 'notify');
+
+  window.voxa.onToggleRecording(toggleRecording);
+  window.voxa.onNavView((v) => switchView(v));
+  window.voxa.onStateUpdated((next) => {
+    state = next;
+    renderAll();
+  });
+}
+
+init();

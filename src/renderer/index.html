@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Dicta</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Doto:wght@600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app" id="appShell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <span class="brand-asterisk">*</span>
+          <span class="brand-name">Dicta</span>
+        </div>
+        <button id="sidebarToggleBtn" class="btn icon-only" title="Collapse sidebar" aria-label="Collapse sidebar">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+      </div>
+
+      <nav class="nav" id="nav">
+        <button class="nav-btn active" data-view="home">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+          Home
+        </button>
+        <button class="nav-btn" data-view="history">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          History
+        </button>
+        <button class="nav-btn" data-view="notes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          Notes
+        </button>
+
+        <div class="nav-section">Personalize</div>
+
+        <button class="nav-btn" data-view="dict">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          Dictionary
+        </button>
+        <button class="nav-btn" data-view="snips">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          Snippets
+        </button>
+        <button class="nav-btn" data-view="style">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+          Style
+        </button>
+      </nav>
+
+      <div class="side-bottom">
+        <button class="nav-btn" data-view="settings" id="settingsNavBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          Settings
+        </button>
+
+        <div class="status-card">
+          <div class="status-card-top">
+            <span class="dot" id="keyDot"></span>
+            <span id="keyStatus">Ready to dictate</span>
+          </div>
+          <div class="status-card-keys" id="sideKeys">
+            <span>Press</span>
+            <span class="kbd" id="hotkeyLbl">Ctrl+Shift+Space</span>
+          </div>
+          <div class="status-card-meta">WHISPER V3 · GROQ</div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div id="banner" class="banner hidden">
+        <span id="bannerText"></span>
+        <button class="btn" id="bannerAction">Settings</button>
+      </div>
+
+      <!-- 01 HOME -->
+      <section id="v-home" class="view active">
+        <div class="page-head">
+          <div>
+            <h1 id="greeting">Good afternoon</h1>
+            <div class="subtitle">
+              <span>Press</span>
+              <span id="homeKeys"></span>
+              <span>in any app to dictate. Press again to insert.</span>
+            </div>
+          </div>
+          <span id="topStatusPill" class="status-pill"><span class="dot ok"></span> GROQ READY</span>
+        </div>
+
+        <div class="card dictate-strip">
+          <button id="talkBtn" class="talk-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            <span id="talkLbl">Dictate</span>
+          </button>
+          <canvas id="wave" width="460" height="34"></canvas>
+          <span id="stateLbl" class="subtitle" style="margin:0;">Ready</span>
+        </div>
+
+        <div class="stats-3">
+          <div class="stat-card">
+            <div class="eyebrow">Words This Week</div>
+            <div class="stat-num-row">
+              <span class="dot-num" id="sWords">0</span>
+              <span class="stat-unit">words</span>
+            </div>
+            <div class="stat-sub" id="sWordsSub">Across 0 sessions</div>
+          </div>
+          <div class="stat-card">
+            <div class="eyebrow">Speaking Pace</div>
+            <div class="stat-num-row">
+              <span class="dot-num" id="sWpm">0</span>
+              <span class="stat-unit">wpm</span>
+            </div>
+            <div class="stat-sub">Measured on speaking time only</div>
+          </div>
+          <div class="stat-card">
+            <div class="eyebrow">Time Saved</div>
+            <div class="stat-num-row">
+              <span class="dot-num" id="sSaved">0m</span>
+            </div>
+            <div class="stat-sub">Estimated against typing at 40 wpm</div>
+          </div>
+        </div>
+
+        <div class="home-grid">
+          <div class="card" style="margin-bottom:0;">
+            <div class="card-header">
+              <span class="card-title">Recent dictations</span>
+              <button class="link-btn" id="viewAllHistBtn">View all</button>
+            </div>
+            <div id="recentList"></div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Engine</span>
+                <span id="engineBadge" class="status-pill"><span class="dot ok"></span> READY</span>
+              </div>
+              <div class="kv-row"><span class="kv-key">Speech model</span><span class="kv-val">Whisper v3 Turbo</span></div>
+              <div class="kv-row"><span class="kv-key">Tier</span><span class="kv-val">Groq Cloud</span></div>
+              <div class="kv-row"><span class="kv-key">Cleanup</span><span class="kv-val" id="engCleanup">Balanced · Groq</span></div>
+              <div class="kv-row"><span class="kv-key">Languages</span><span class="kv-val" id="engLangs">Auto · 1 pinned</span></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Daily Audio Quota</span>
+                <span class="eyebrow" id="usageLeftTxt">28,000s left</span>
+              </div>
+              <div class="usage-bar-wrap"><div id="usageBar" class="usage-bar"></div></div>
+              <div class="stat-sub" id="usageSubTxt" style="margin-top:8px;">0s used of 28,000s today (24h rolling)</div>
+            </div>
+
+            <div class="card" style="margin-bottom:0;">
+              <div class="card-header">
+                <span class="card-title">Meeting notes</span>
+                <span class="status-pill labs"><span class="dot warn"></span> LABS</span>
+              </div>
+              <p class="subtitle" style="margin-top:0;margin-bottom:14px;">Capture a thought or call and get clean structured notes afterwards.</p>
+              <button class="btn" id="tryNotesBtn">→ Try it</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02 HISTORY -->
+      <section id="v-history" class="view">
+        <div class="page-head">
+          <div>
+            <h1>History</h1>
+            <p class="subtitle">Every dictation lands here first, before it's typed.</p>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <input id="histSearch" type="text" placeholder="Search history" style="width:220px;max-width:100%;" />
+            <button id="exportHistBtn" class="btn">Export</button>
+          </div>
+        </div>
+
+        <div class="history-split">
+          <div class="hist-pane">
+            <div id="histList" class="hist-list-scroll"></div>
+            <div class="hist-pager">
+              <span id="histRange">0 of 0</span>
+              <div style="display:flex;gap:4px;">
+                <button id="histPrevBtn" class="btn icon-only">‹</button>
+                <button id="histNextBtn" class="btn icon-only">›</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="hist-pane" id="histDetail">
+            <div class="empty-state">Select a dictation to inspect cleaned text, raw transcript, and changes.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- NOTES -->
+      <section id="v-notes" class="view">
+        <div class="page-head">
+          <div>
+            <h1>Notes</h1>
+            <p class="subtitle">Scratchpad &amp; meeting notes. Dictate directly or type freely.</p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button id="noteDictateBtn" class="btn primary">Dictate Note</button>
+            <button id="newNoteBtn" class="btn">New Note</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="field">
+            <label for="noteTitleInput">Title</label>
+            <input id="noteTitleInput" type="text" placeholder="Meeting notes, quick ideas…" />
+          </div>
+          <div class="field">
+            <label for="noteBodyInput">Content</label>
+            <textarea id="noteBodyInput" style="min-height:170px;" placeholder="Start typing or click Dictate Note…"></textarea>
+          </div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button id="copyNoteBtn" class="btn">Copy</button>
+            <button id="saveNoteBtn" class="btn primary">Save Note</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><span class="card-title">Saved Notes</span></div>
+          <div id="notesList"></div>
+        </div>
+      </section>
+
+      <!-- DICTIONARY -->
+      <section id="v-dict" class="view">
+        <div class="page-head">
+          <div>
+            <h1>Dictionary</h1>
+            <p class="subtitle">Teach Dicta custom names, acronyms, and spellings (also sent as Whisper hints).</p>
+          </div>
+        </div>
+        <div class="card">
+          <form id="dictForm" class="inline-form">
+            <input id="dictFrom" type="text" placeholder="Spoken / misheard (e.g. say draft)" required />
+            <input id="dictTo" type="text" placeholder="Correct spelling (e.g. Saydraft)" required />
+            <button type="submit" class="btn primary">Add Word</button>
+          </form>
+          <div class="inline-form">
+            <input id="dictSearch" type="text" placeholder="Filter dictionary…" />
+          </div>
+          <div id="dictList"></div>
+        </div>
+      </section>
+
+      <!-- SNIPPETS -->
+      <section id="v-snips" class="view">
+        <div class="page-head">
+          <div>
+            <h1>Snippets</h1>
+            <p class="subtitle">Say a short trigger phrase to expand into a saved block of text.</p>
+          </div>
+        </div>
+        <div class="card">
+          <form id="snipForm" class="inline-form">
+            <input id="snipTrig" type="text" placeholder="Spoken trigger (e.g. my calendar)" required />
+            <input id="snipText" type="text" placeholder="Expanded text" required />
+            <button type="submit" class="btn primary">Add Snippet</button>
+          </form>
+          <div class="inline-form">
+            <input id="snipSearch" type="text" placeholder="Filter snippets…" />
+          </div>
+          <div id="snipList"></div>
+        </div>
+      </section>
+
+      <!-- STYLE -->
+      <section id="v-style" class="view">
+        <div class="page-head">
+          <div>
+            <h1>Style</h1>
+            <p class="subtitle">Choose how Groq polishes your dictation and configure Command Mode.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="field">
+            <label>Active Dictation Mode</label>
+            <div class="segmented" id="modeChips">
+              <button class="seg-btn active" data-mode="clean">Clean</button>
+              <button class="seg-btn" data-mode="raw">Raw</button>
+              <button class="seg-btn" data-mode="email">Email</button>
+              <button class="seg-btn" data-mode="code">Code</button>
+              <button class="seg-btn" data-mode="notes">Notes</button>
+              <button class="seg-btn" data-mode="custom">Custom</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="customPromptInput">Custom Mode Instructions</label>
+            <textarea id="customPromptInput" placeholder="e.g. Rewrite as concise Slack bullet points with zero fluff."></textarea>
+          </div>
+          <div class="field">
+            <label for="wakeWordInput">Command Mode Wake Word ("Hey Dicta, …")</label>
+            <input id="wakeWordInput" type="text" placeholder="Dicta" />
+          </div>
+        </div>
+      </section>
+
+      <!-- SETTINGS (03 Shortcuts, 04 Languages, General & API) -->
+      <section id="v-settings" class="view">
+        <div class="page-head">
+          <div>
+            <h1>Settings</h1>
+            <p class="subtitle">Configure Groq API, shortcuts, pinned languages, and audio input.</p>
+          </div>
+          <button id="openWizardBtn" class="btn">Run Setup Wizard</button>
+        </div>
+
+        <div class="segmented" id="settingsTabs" style="margin-bottom:16px;">
+          <button class="seg-btn active" data-stab="general">General &amp; API</button>
+          <button class="seg-btn" data-stab="shortcuts">Shortcuts</button>
+          <button class="seg-btn" data-stab="languages">Languages</button>
+        </div>
+
+        <!-- Tab: General -->
+        <div id="stab-general">
+          <div class="card">
+            <div class="grid-2" style="margin-bottom:14px;">
+              <div class="field" style="margin-bottom:0;">
+                <label for="userNameInput">Your Name (Home Greeting)</label>
+                <input id="userNameInput" type="text" placeholder="e.g. Sarvesh" />
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="micSelect">Microphone</label>
+                <select id="micSelect"></select>
+              </div>
+            </div>
+            <div class="field">
+              <label for="groqKeyInput">Groq API Key</label>
+              <div class="inline-form" style="margin-bottom:6px;">
+                <input id="groqKeyInput" type="password" placeholder="gsk_..." />
+                <button id="verifyKeyBtn" type="button" class="btn primary">Verify Key</button>
+                <button id="getGroqKeyBtn" type="button" class="btn">Get Free Key</button>
+              </div>
+              <div id="keyVerifyStatus" class="subtitle" style="margin:0;"></div>
+            </div>
+            <div class="field" style="margin-top:12px;margin-bottom:0;">
+              <label>Appearance</label>
+              <div class="segmented" id="themeSelector">
+                <button type="button" class="seg-btn active" data-theme-val="system">System</button>
+                <button type="button" class="seg-btn" data-theme-val="light">Light</button>
+                <button type="button" class="seg-btn" data-theme-val="dark">Dark</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="toggle-row">
+              <div>
+                <strong>AI Polish</strong>
+                <div class="subtitle" style="margin:0;">Remove filler words &amp; apply style mode via your available Groq chat model</div>
+              </div>
+              <label class="switch"><input id="aiCleanChk" type="checkbox" /><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Auto-Tone Matching</strong>
+                <div class="subtitle" style="margin:0;">Automatically adapt style (Code, Email, Notes) based on your active app</div>
+              </div>
+              <label class="switch"><input id="autoToneChk" type="checkbox" /><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Whisper Mode</strong>
+                <div class="subtitle" style="margin:0;">Boost soft, quiet speech (3x gain + compressor) for shared spaces</div>
+              </div>
+              <label class="switch"><input id="whisperModeChk" type="checkbox" /><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Always-Warm Mic</strong>
+                <div class="subtitle" style="margin:0;">Keep microphone muted on standby for instant 0 ms recording start</div>
+              </div>
+              <label class="switch"><input id="warmMicChk" type="checkbox" /><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Auto-Paste at Cursor</strong>
+                <div class="subtitle" style="margin:0;">Copies to clipboard &amp; pastes automatically (requires wtype, ydotool, or xdotool on Linux)</div>
+              </div>
+              <label class="switch"><input id="autoPasteChk" type="checkbox" /><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Floating Bar Overlay</strong>
+                <div class="subtitle" style="margin:0;">Show graphite capsule bar while dictating</div>
+              </div>
+              <label class="switch"><input id="showPillChk" type="checkbox" /><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Desktop Notifications</strong>
+                <div class="subtitle" style="margin:0;">Show brief notification when dictation completes</div>
+              </div>
+              <label class="switch"><input id="notifyChk" type="checkbox" /><span class="slider"></span></label>
+            </div>
+            <div class="field" style="margin-top:12px;margin-bottom:0;">
+              <label>Appearance</label>
+              <div class="segmented" id="themeSelector">
+                <button type="button" class="seg-btn active" data-theme-val="system">System</button>
+                <button type="button" class="seg-btn" data-theme-val="light">Light</button>
+                <button type="button" class="seg-btn" data-theme-val="dark">Dark</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">System Readiness &amp; Diagnostics</span>
+              <div style="display:flex;gap:8px;">
+                <button id="testPillBtn" type="button" class="btn">Test Bar</button>
+                <button id="openDataDirBtn" type="button" class="btn">Open Data Folder</button>
+              </div>
+            </div>
+            <div id="sysCaps" class="subtitle" style="margin:0 0 12px;">Checking system capabilities…</div>
+            <div id="diagLog" class="log-box">Ready.</div>
+          </div>
+        </div>
+
+        <!-- Tab: Shortcuts (03 / 06) -->
+        <div id="stab-shortcuts" style="display:none;">
+          <div class="card">
+            <div class="eyebrow" style="margin-bottom:10px;">Actions</div>
+            <div id="actionsList"></div>
+          </div>
+          <div id="unsavedBar" class="unsaved-bar hidden">
+            <span id="unsavedText">1 unsaved change</span>
+            <button id="discardShortcutsBtn" class="link-btn" style="color:#d4d4d0;">Discard</button>
+            <button id="saveShortcutsBtn" class="btn" style="background:#fff;color:#181818;border:0;">Save changes</button>
+          </div>
+        </div>
+
+        <!-- Tab: Languages (04 / 06) -->
+        <div id="stab-languages" style="display:none;">
+          <div class="card">
+            <div class="eyebrow" id="langPinnedHeader">Your Languages · 1 of 3 Pinned</div>
+            <div id="langGrid" class="lang-grid"></div>
+            <p class="subtitle" style="margin-bottom:14px;">Pin up to 3 languages. When 1 language is pinned, Dicta passes it directly to Whisper for higher accuracy.</p>
+            <div class="toggle-row" style="border-top:1px solid var(--border);padding-top:14px;">
+              <div>
+                <strong>English-only accuracy boost</strong>
+                <div class="subtitle" style="margin:0;">Optimizes Whisper decoding when English is your only pinned language.</div>
+              </div>
+              <label class="switch"><input id="englishBoostChk" type="checkbox" /><span class="slider"></span></label>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 06 SETUP WIZARD MODAL -->
+  <div id="wizardBackdrop" class="wizard-backdrop hidden">
+    <div class="wizard-modal">
+      <div class="wizard-rail">
+        <div class="brand" style="padding:0 6px 12px;">
+          <span class="brand-asterisk">*</span>
+          <span class="brand-name">Dicta setup</span>
+        </div>
+        <div class="eyebrow" style="padding:0 6px;">Setup · About 2 Minutes</div>
+        <div class="wizard-steps" id="wizardSteps"></div>
+      </div>
+
+      <div class="wizard-body">
+        <div id="wizardContent"></div>
+        <div class="wizard-footer">
+          <span id="wizardStepCounter" class="eyebrow">Step 1 of 6</span>
+          <div style="display:flex;gap:8px;">
+            <button id="wizBackBtn" class="btn">Back</button>
+            <button id="wizSkipBtn" class="link-btn" style="padding:0 8px;">Skip</button>
+            <button id="wizNextBtn" class="btn primary">Continue</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
