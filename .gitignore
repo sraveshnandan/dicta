@@ -10,3 +10,4 @@ web/out/
 !.env.example
 *.pem
 *.key
+web/tsconfig.tsbuildinfo
