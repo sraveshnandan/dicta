@@ -1,51 +1,157 @@
-<img src="assets/icon.svg" width="64" height="64" alt="Dicta">
+<div align="center">
 
-# Dicta
+  <img src="assets/icon.svg" width="88" height="88" alt="Dicta logo" />
 
-**Speak messy. Paste polished.**
+  <h1>Dicta</h1>
 
-Lightweight, cross-platform desktop voice dictation & AI cleanup for **Windows**, **macOS**, and **Linux**, powered by **Groq** (`whisper-large-v3-turbo` + Groq Chat Completions).
+  <p><strong>Speak messy. Paste polished.</strong></p>
 
-All speech-to-text and LLM cleanup run on Groq's cloud API using your own key—keeping local CPU and RAM usage minimal.
+  <p>
+    Lightweight, open-source voice dictation &amp; AI cleanup for <strong>Linux</strong>, <strong>Windows</strong>, and <strong>macOS</strong>.<br />
+    Powered by <strong>Groq Whisper</strong> (<code>whisper-large-v3-turbo</code>) using your own free API key — zero local GPU bloat, sub-400ms latency, and automatic paste straight at your cursor.
+  </p>
 
-## Features
+  <p>
+    <a href="https://github.com/sraveshnandan/dicta/releases/latest">
+      <img src="https://img.shields.io/github/v/release/sraveshnandan/dicta?style=flat-square&color=ff5a3d" alt="Latest Release" />
+    </a>
+    <a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml">
+      <img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square" alt="Build Status" />
+    </a>
+    <a href="https://github.com/sraveshnandan/dicta/stargazers">
+      <img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square" alt="GitHub Stars" />
+    </a>
+    <a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE">
+      <img src="https://img.shields.io/github/license/sraveshnandan/dicta?style=flat-square" alt="MIT License" />
+    </a>
+  </p>
 
-- **Global Hotkeys & System Tray:** Press `Ctrl+Shift+Space` (customizable) from any app to start/stop dictation; auto-pastes at your cursor (`Ctrl+V` / `Cmd+V`, and `Ctrl+Shift+V` in Linux terminals).
-- **Always-Warm Mic & Whisper Mode:** Keep mic muted on standby for 0 ms capture start, and boost quiet speech with 3x gain + compressor.
-- **Active-App Tone Matching:** Automatically adapts formatting for IDEs/terminals (`code`), email clients (`email`), and notes apps (`notes`).
-- **History & Diff Inspector:** Split-pane history with `Cleaned | Raw | Changes` word-level diff, `"Why this result"` breakdown, and JSON/TXT export.
-- **Personal Dictionary & Voice Snippets:** Teach custom spellings (injected into Whisper prompt hints) and expand spoken triggers.
-- **Command Mode & Voice Commands:** Say `"Hey Dicta, make this concise"` on highlighted text, or say `"new line"`, `"new paragraph"`, `"press enter"`.
-- **Multi-Language Pinning & Light/Dark Mode:** Pin up to 3 languages + English accuracy boost, with System/Light/Dark themes.
+  <p>
+    <a href="#-download">Download</a> ·
+    <a href="#-screenshots">Screenshots</a> ·
+    <a href="#-why-dicta">Features</a> ·
+    <a href="#-quick-start">Quick Start</a> ·
+    <a href="#-platform-support">Platforms</a> ·
+    <a href="https://dicta-orpin.vercel.app">Website</a>
+  </p>
 
-## Run Locally
+</div>
+
+---
+
+<div align="center">
+  <img src="assets/screenshots/app-home-dark.png" alt="Dicta Desktop App — Dark Mode" width="840" />
+  <p><em>Dicta Desktop App — Real-time dictation, speaking pace, Groq engine status, and 28,800s/day free audio quota tracker.</em></p>
+</div>
+
+---
+
+## 📸 Screenshots
+
+<details open>
+<summary><strong>Explore Light Mode, Word-Level Diff Inspector, Settings &amp; Landing Page</strong></summary>
+<br />
+<div align="center">
+  <img src="assets/screenshots/app-history-diff.png" alt="Word-Level Diff Inspector" width="800" />
+  <p><em>History &amp; Diff Inspector — Compare Cleaned, Raw, and Word-Level Changes with "Why This Result" explanations.</em></p>
+  <br />
+  <img src="assets/screenshots/app-home-light.png" alt="Dicta Desktop App — Light Mode" width="48%" />
+  <img src="assets/screenshots/app-settings.png" alt="Dicta Settings" width="48%" />
+  <p><em>Left: Warm Light Mode · Right: Always-Warm Mic, Whisper Mode, Active-App Tone Matching &amp; Theme controls.</em></p>
+  <br />
+  <img src="assets/screenshots/landing-hero.png" alt="Dicta Landing Website" width="800" />
+  <p><em>Promotional Next.js Website (<code>web/</code>) — Interactive product stage, pixel-mosaic glow, and 5 accent themes.</em></p>
+</div>
+</details>
+
+---
+
+## 💾 Download
+
+Grab the latest prebuilt installer for your OS from the **[GitHub Releases](https://github.com/sraveshnandan/dicta/releases/latest)** page:
+
+| Platform | Installer / Package | Notes |
+| :--- | :--- | :--- |
+| **Linux (x64)** | `Dicta-1.0.0.AppImage` · `dicta_1.0.0_amd64.deb` | Wayland (**Hyprland** / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
+| **Windows (x64)** | `Dicta.Setup.1.0.0.exe` | One-click NSIS installer with global hotkey &amp; `SendInput` paste |
+| **macOS (Apple Silicon)** | `Dicta-1.0.0-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
+
+---
+
+## ✨ Why Dicta?
+
+- **⚡ Sub-400ms Cloud Speed, Zero Local Bloat:** Captures lightweight 16kHz mono audio in memory and streams directly to **Groq LPU** (`whisper-large-v3-turbo`), returning cleaned text without eating gigabytes of RAM or GPU VRAM.
+- **🎙️ Always-Warm Mic &amp; Whisper Mode:** Keep your mic primed on standby for `0 ms` capture start so first syllables are never clipped, and enable **Whisper Mode** (`3×` gain + compressor) for quiet late-night dictation.
+- **🎯 Active-App Tone Matching:** Automatically detects your focused window on Linux, Windows, and macOS and adapts formatting for IDEs/terminals (`code`), email clients (`email`), chat (`casual`), or notes (`concise`).
+- **🔍 History &amp; Word-Level Diff Inspector:** Every dictation is saved locally with `Cleaned | Raw | Changes` diff highlighting, `"Why this result"` reasoning, and JSON/TXT export.
+- **📖 Personal Dictionary &amp; Whisper Prompt Biasing:** Pin custom names, technical terms, and up to 3 languages directly into Whisper's prompt hints so jargon is spelled right on the first try.
+- **🔒 Private by Default (BYOK):** No account, no subscription, and no Dicta proxy server. Your audio goes straight from your machine to Groq using your own free API key (`28,800s / 8 hours` per day free tier).
+
+---
+
+## 🚀 Quick Start
+
+1. **Download &amp; Install** Dicta for your OS from [Releases](https://github.com/sraveshnandan/dicta/releases/latest).
+2. **Create a free Groq API Key** at [console.groq.com/keys](https://console.groq.com/keys) and paste it into Dicta's setup wizard (saved locally).
+3. **Press your global shortcut** (`Ctrl+Shift+Space` or `Shift+Space` by default) in any app, speak naturally, and press again to paste polished text right at your cursor.
+
+---
+
+## 🖥️ Platform Support
+
+| OS | Global Hotkey | Auto-Paste Method | Active Window Detection |
+| :--- | :--- | :--- | :--- |
+| **Linux (Wayland / Hyprland)** | `hyprctl` native bind + IPC | `wl-copy` + `wtype` | `hyprctl activewindow` |
+| **Linux (X11)** | Electron `globalShortcut` | `xclip` + `xdotool` | `xdotool getactivewindow` |
+| **Windows 10 / 11** | Electron `globalShortcut` | Clipboard + `SendInput` | Win32 foreground window |
+| **macOS** | Electron `globalShortcut` | Clipboard + AppleScript | Frontmost application |
+
+---
+
+## 🛠️ Run &amp; Build From Source
+
+### Desktop App (Electron)
 
 ```bash
-npm install
-npm run dev      # dev mode with hot-reload & DevTools
-npm start        # production mode
-npm test         # run unit & syntax tests
+git clone https://github.com/sraveshnandan/dicta.git
+cd dicta
+pnpm install        # or npm install
+pnpm dev            # dev mode with hot-reload & DevTools
+pnpm start          # production mode
+pnpm test           # run unit & syntax tests
 ```
 
-## Website (Next.js)
-
-The promotional website & documentation live in [`web/`](web/):
+### Website (`web/` — TypeScript + Next.js)
 
 ```bash
 cd web
 npm install
-npm run dev      # http://localhost:3000
-npm run build    # static export to web/out/
+npm run dev         # http://localhost:3000
+npm run build       # static export to web/out/
 ```
 
-## Build Releases (Windows, macOS, Linux)
+### Build Installers
 
 ```bash
-npm run dist:linux   # AppImage + .deb in dist/
-npm run dist:win     # Windows NSIS installer in dist/
-npm run dist:mac     # macOS DMG in dist/
+pnpm run dist:linux   # AppImage + .deb in dist/
+pnpm run dist:win     # Windows NSIS .exe in dist/
+pnpm run dist:mac     # macOS .dmg in dist/
 ```
 
-## License
+---
 
-MIT
+## ⭐ Star History
+
+If Dicta saves you time every day, consider giving it a **star** ⭐!
+
+<div align="center">
+  <a href="https://star-history.com/#sraveshnandan/dicta&Date">
+    <img src="https://api.star-history.com/svg?repos=sraveshnandan/dicta&type=Date" alt="Star History Chart" width="680" />
+  </a>
+</div>
+
+---
+
+## 📄 License
+
+Distributed under the **MIT License**. See [LICENSE](LICENSE) for details.

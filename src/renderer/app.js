@@ -555,11 +555,18 @@ function toggleRecording(forNote = false) {
 }
 
 /* Renderers */
+function updateGreeting() {
+  if (!state) return;
+  const { cfg } = state;
+  const hr = new Date().getHours();
+  const part = hr >= 5 && hr < 12 ? 'Good morning' : hr >= 12 && hr < 17 ? 'Good afternoon' : 'Good evening';
+  const el = $('greeting');
+  if (el) el.textContent = cfg.userName ? `${part}, ${cfg.userName}` : part;
+}
+
 function renderHome() {
   const { cfg, hist } = state;
-  const hr = new Date().getHours();
-  const part = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
-  $('greeting').textContent = cfg.userName ? `${part}, ${cfg.userName}` : part;
+  updateGreeting();
 
   const hk = cfg.shortcuts?.dictate || cfg.hotkey || 'CommandOrControl+Shift+Space';
   $('homeKeys').innerHTML = renderKeycaps(hk);
@@ -1407,6 +1414,12 @@ async function init() {
     state = next;
     renderAll();
   });
+
+  window.addEventListener('focus', updateGreeting);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) updateGreeting();
+  });
+  setInterval(updateGreeting, 60000);
 }
 
 init();
