@@ -12,18 +12,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/sraveshnandan/dicta/releases/latest">
-      <img src="https://img.shields.io/github/v/release/sraveshnandan/dicta?style=flat-square&color=ff5a3d" alt="Latest Release" />
-    </a>
-    <a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml">
-      <img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square" alt="Build Status" />
-    </a>
-    <a href="https://github.com/sraveshnandan/dicta/stargazers">
-      <img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square" alt="GitHub Stars" />
-    </a>
-    <a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE">
-      <img src="https://img.shields.io/github/license/sraveshnandan/dicta?style=flat-square" alt="MIT License" />
-    </a>
+    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.0.0-ff5a3d?style=flat-square" alt="Release v1.0.0" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
   </p>
 
   <p>
