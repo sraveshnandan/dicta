@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Sun, Moon, Menu, X } from 'lucide-react';
+import GitHubStarButton from './GitHubStarButton';
 
 export function DictaMark({ size = 22 }: { size?: number }) {
   return (
@@ -65,14 +66,7 @@ export default function Navbar({ active = '' }: { active?: string }) {
           >
             {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
           </button>
-          <a
-            href="https://github.com/sraveshnandan/dicta"
-            target="_blank"
-            rel="noreferrer"
-            className="nav-ghost-link"
-          >
-            GitHub
-          </a>
+          <GitHubStarButton variant="nav" />
           <Link href="/#download" className="btn-nav-primary">Get Dicta</Link>
           <button
             type="button"

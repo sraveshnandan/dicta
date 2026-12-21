@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import PixelGlowGrid from './PixelGlowGrid';
 import { Reveal, CountUp } from './Reveal';
+import GitHubStarButton from './GitHubStarButton';
 
 const WORKSPACE_LOGOS = [
   { name: 'VS Code', icon: Code2 },
@@ -403,7 +404,7 @@ export function BottomCtaSection() {
           <div className="bottom-cta-inner">
             <h2 className="h2">Give your voice a direct line<br />to every app</h2>
             <p className="lead" style={{ marginTop: 12, marginBottom: 26 }}>
-              Download Dicta for Linux, Windows, or macOS in seconds. Free, open source, and powered by your own Groq key.
+              Download Dicta for Linux, Windows, or macOS in seconds. Free, MIT open source — star us on GitHub to support the project.
             </p>
             <div className="cta-btn-row">
               <a
@@ -414,14 +415,7 @@ export function BottomCtaSection() {
               >
                 Download for free <ArrowRight size={15} />
               </a>
-              <a
-                href="https://github.com/sraveshnandan/dicta"
-                target="_blank"
-                rel="noreferrer"
-                className="btn-hero-ghost"
-              >
-                View source on GitHub
-              </a>
+              <GitHubStarButton variant="hero" label="Star on GitHub" />
             </div>
           </div>
         </div>

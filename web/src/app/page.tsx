@@ -4,6 +4,7 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import PixelGlowGrid from '../components/PixelGlowGrid';
 import ThemeControls from '../components/ThemeControls';
+import GitHubStarButton from '../components/GitHubStarButton';
 import HeroAppStage from '../components/stages/HeroAppStage';
 import { BentoSection } from '../components/stages/BentoStages';
 import { SetupStepsSection } from '../components/stages/SetupStepsStage';
@@ -55,6 +56,7 @@ export default function HomePage() {
               >
                 Download for free <ArrowRight size={15} />
               </a>
+              <GitHubStarButton variant="hero" />
             </div>
 
             <HeroAppStage />
