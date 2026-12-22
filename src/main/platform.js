@@ -342,11 +342,30 @@ async function registerHyprBinds(bindings) {
   return activeHyprBinds.length > 0;
 }
 
+async function getPrimarySelection() {
+  try {
+    if (process.platform === 'linux') {
+      if (process.env.WAYLAND_DISPLAY && await hasCmd('wl-paste')) {
+        const { stdout } = await execFileAsync('wl-paste', ['--primary', '--no-newline'], { timeout: 600 });
+        return (stdout || '').trim().slice(0, 400);
+      }
+      if (await hasCmd('xclip')) {
+        const { stdout } = await execFileAsync('xclip', ['-o', '-selection', 'primary'], { timeout: 600 });
+        return (stdout || '').trim().slice(0, 400);
+      }
+    }
+  } catch {
+    // No primary selection available
+  }
+  return '';
+}
+
 module.exports = {
   writeClipboard,
   pasteTextAtCursor,
   pressEnterKey,
   grabSelectedText,
+  getPrimarySelection,
   getCapabilities,
   getActiveAppContext,
   inferToneFromApp,

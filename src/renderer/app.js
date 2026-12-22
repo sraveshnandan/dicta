@@ -293,6 +293,11 @@ async function populateMics() {
       sel.appendChild(opt);
     });
     sel.value = cur;
+    const btTip = $('btMicTip');
+    if (btTip) {
+      const hasBt = mics.some((m) => /airpods|bluetooth|hands-free|hfp|buds|wh-\d+/i.test(m.label || ''));
+      btTip.classList.toggle('hidden', !hasBt);
+    }
   } catch (err) {
     log(`Mic enumeration failed: ${err.message}`);
   }
@@ -594,7 +599,9 @@ function renderHome() {
     ? `${modeLabel} · Groq`
     : 'Raw (off)';
   const pinned = cfg.pinnedLangs || ['en'];
-  $('engLangs').textContent = pinned.length === 1 ? `${pinned[0].toUpperCase()} · Pinned` : `Auto · ${pinned.length} pinned`;
+  $('engLangs').textContent = cfg.translateToEnglish
+    ? 'Translate → EN'
+    : (pinned.length === 1 ? `${pinned[0].toUpperCase()} · Pinned` : `Auto · ${pinned.length} pinned`);
 
   const DAILY_QUOTA_SEC = 28000;
   const usedSec = (state.use || []).reduce((s, u) => s + (u.s || 0), 0);
@@ -940,6 +947,8 @@ function renderAll() {
   $('groqKeyInput').value = cfg.groqKey || '';
   $('aiCleanChk').checked = cfg.aiClean !== false;
   $('autoToneChk').checked = cfg.autoTone !== false;
+  if ($('contextAwareChk')) $('contextAwareChk').checked = cfg.contextAware !== false;
+  if ($('translateEnChk')) $('translateEnChk').checked = Boolean(cfg.translateToEnglish);
   $('whisperModeChk').checked = Boolean(cfg.whisperMode);
   $('warmMicChk').checked = Boolean(cfg.warmMic);
   $('autoPasteChk').checked = cfg.autoPaste !== false;
@@ -965,6 +974,43 @@ function renderAll() {
   renderNotes();
   renderShortcuts();
   renderLanguages();
+  renderCustomModes();
+}
+
+function renderCustomModes() {
+  const box = $('customModeList');
+  if (!box || !state) return;
+  const modes = Array.isArray(state.customModes) ? state.customModes : [];
+  if (!modes.length) {
+    box.innerHTML = '<div class="empty-state">No custom modes yet. Add one above to reuse or auto-match by app.</div>';
+    return;
+  }
+  box.innerHTML = '';
+  const activeId = state.cfg?.activeCustomModeId || '';
+  for (const m of modes) {
+    const row = document.createElement('div');
+    row.className = 'recent-item';
+    const badge = m.appMatch ? ` · App: ${escapeHtml(m.appMatch)}` : '';
+    const isAct = activeId === m.id && state.cfg?.mode === 'custom';
+    row.innerHTML = `
+      <div class="recent-body" style="cursor:pointer;">
+        <div class="recent-text">${escapeHtml(m.name)}${isAct ? ' <span class="badge" style="margin-left:6px;">ACTIVE</span>' : ''}</div>
+        <div class="recent-meta">${escapeHtml(m.prompt)}${badge}</div>
+      </div>
+      <button class="btn danger" style="height:28px;padding:0 10px;font-size:12px;">Delete</button>
+    `;
+    row.querySelector('.recent-body').onclick = async () => {
+      state = await window.voxa.saveState({ cfg: { mode: 'custom', activeCustomModeId: m.id } });
+      renderAll();
+    };
+    row.querySelector('button').onclick = async () => {
+      const nextModes = modes.filter((x) => x.id !== m.id);
+      const nextCfg = state.cfg?.activeCustomModeId === m.id ? { activeCustomModeId: '' } : {};
+      state = await window.voxa.saveState({ customModes: nextModes, cfg: nextCfg });
+      renderAll();
+    };
+    box.appendChild(row);
+  }
 }
 
 /* Setup Wizard (06 / 06) */
@@ -1233,6 +1279,42 @@ async function init() {
     renderNotes();
   });
 
+  $('noteSummarizeBtn').addEventListener('click', async () => {
+    const raw = $('noteBodyInput').value.trim();
+    if (!raw) return;
+    const btn = $('noteSummarizeBtn');
+    const prev = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Summarizing…';
+    try {
+      const res = await window.voxa.summarizeNote(raw);
+      if (res?.ok && res.summary) {
+        $('noteBodyInput').value = res.summary;
+      }
+    } catch (err) {
+      showBanner(err.message || 'Could not summarize note.', true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = prev;
+    }
+  });
+
+  $('addCustomModeBtn').addEventListener('click', async () => {
+    const name = $('customModeName').value.trim();
+    const prompt = $('customModePrompt').value.trim();
+    const appMatch = $('customModeApp').value.trim();
+    if (!name || !prompt) return;
+    const next = [
+      ...(state.customModes || []),
+      { id: `cm-${Date.now()}`, name, prompt, appMatch }
+    ];
+    $('customModeName').value = '';
+    $('customModeApp').value = '';
+    $('customModePrompt').value = '';
+    state = await window.voxa.saveState({ customModes: next });
+    renderAll();
+  });
+
   $('customPromptInput').addEventListener('change', async (e) => {
     state = await window.voxa.saveState({ cfg: { customPrompt: e.target.value } });
   });
@@ -1399,6 +1481,13 @@ async function init() {
   };
   bindChk('aiCleanChk', 'aiClean');
   bindChk('autoToneChk', 'autoTone');
+  if ($('contextAwareChk')) bindChk('contextAwareChk', 'contextAware');
+  if ($('translateEnChk')) {
+    $('translateEnChk').addEventListener('change', async (e) => {
+      state = await window.voxa.saveState({ cfg: { translateToEnglish: e.target.checked } });
+      renderHome();
+    });
+  }
   bindChk('whisperModeChk', 'whisperMode');
   $('warmMicChk').addEventListener('change', async (e) => {
     state = await window.voxa.saveState({ cfg: { warmMic: e.target.checked } });

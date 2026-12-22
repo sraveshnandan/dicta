@@ -233,7 +233,8 @@
             <label for="noteBodyInput">Content</label>
             <textarea id="noteBodyInput" style="min-height:170px;" placeholder="Start typing or click Dictate Note…"></textarea>
           </div>
-          <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+            <button id="noteSummarizeBtn" class="btn">Summarize &amp; Action Items</button>
             <button id="copyNoteBtn" class="btn">Copy</button>
             <button id="saveNoteBtn" class="btn primary">Save Note</button>
           </div>
@@ -316,6 +317,24 @@
             <input id="wakeWordInput" type="text" placeholder="Dicta" />
           </div>
         </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Custom Modes &amp; App Rules</span>
+          </div>
+          <p class="subtitle" style="margin:0 0 12px;">Create reusable modes or match an app name (e.g. <code>slack</code>, <code>code</code>, <code>gmail</code>) automatically.</p>
+          <div class="inline-form" style="margin-bottom:8px;">
+            <input id="customModeName" type="text" placeholder="Mode name (e.g. PR Review)" />
+            <input id="customModeApp" type="text" placeholder="App match (optional, e.g. github)" />
+          </div>
+          <div class="field" style="margin-bottom:10px;">
+            <textarea id="customModePrompt" placeholder="Instruction (e.g. Format as a concise PR review comment with bullet points.)"></textarea>
+          </div>
+          <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
+            <button id="addCustomModeBtn" type="button" class="btn primary">Save Custom Mode</button>
+          </div>
+          <div id="customModeList"></div>
+        </div>
       </section>
 
       <!-- SETTINGS (03 Shortcuts, 04 Languages, General & API) -->
@@ -345,6 +364,7 @@
               <div class="field" style="margin-bottom:0;">
                 <label for="micSelect">Microphone</label>
                 <select id="micSelect"></select>
+                <div id="btMicTip" class="subtitle hidden" style="margin:6px 0 0;color:var(--orange-text);">Bluetooth headset detected — enable Always-Warm Mic below to avoid activation delay.</div>
               </div>
             </div>
             <div class="field">
@@ -380,6 +400,20 @@
                 <div class="subtitle" style="margin:0;">Automatically adapt style (Code, Email, Notes) based on your active app</div>
               </div>
               <label class="switch"><input id="autoToneChk" type="checkbox" /><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Screen Context Awareness</strong>
+                <div class="subtitle" style="margin:0;">Use highlighted screen text &amp; window title to spell symbols and names accurately</div>
+              </div>
+              <label class="switch"><input id="contextAwareChk" type="checkbox" /><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Translate Speech to English</strong>
+                <div class="subtitle" style="margin:0;">Speak in any supported language and paste polished English via Groq Whisper</div>
+              </div>
+              <label class="switch"><input id="translateEnChk" type="checkbox" /><span class="slider"></span></label>
             </div>
             <div class="toggle-row">
               <div>

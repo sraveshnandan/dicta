@@ -12,7 +12,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.0.0-ff5a3d?style=flat-square" alt="Release v1.0.0" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
+    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.1.0-ff5a3d?style=flat-square" alt="Release v1.1.0" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
   </p>
 
   <p>
@@ -61,16 +61,20 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 
 | Platform | Installer / Package | Notes |
 | :--- | :--- | :--- |
-| **Linux (x64)** | `Dicta-1.0.0.AppImage` · `dicta_1.0.0_amd64.deb` | Wayland (**Hyprland** / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
-| **Windows (x64)** | `Dicta.Setup.1.0.0.exe` | One-click NSIS installer with global hotkey &amp; `SendInput` paste |
-| **macOS (Apple Silicon)** | `Dicta-1.0.0-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
+| **Linux (x64)** | `Dicta-1.1.0.AppImage` · `dicta_1.1.0_amd64.deb` | Wayland (**Hyprland** / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
+| **Windows (x64)** | `Dicta.Setup.1.1.0.exe` | One-click NSIS installer with global hotkey &amp; `SendInput` paste |
+| **macOS (Apple Silicon)** | `Dicta-1.1.0-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
 
 ---
 
 ## ✨ Why Dicta?
 
 - **⚡ Sub-400ms Cloud Speed, Zero Local Bloat:** Captures lightweight 16kHz mono audio in memory and streams directly to **Groq LPU** (`whisper-large-v3-turbo`), returning cleaned text without eating gigabytes of RAM or GPU VRAM.
-- **🎙️ Always-Warm Mic &amp; Whisper Mode:** Keep your mic primed on standby for `0 ms` capture start so first syllables are never clipped, and enable **Whisper Mode** (`3×` gain + compressor) for quiet late-night dictation.
+- **🧠 Screen &amp; Code Context Awareness:** Reads highlighted screen text and active window titles in parallel with Whisper so code symbols, file paths, and names match your screen context.
+- **🌐 1-Click Translate Speech to English:** Speak in any supported language and paste polished English directly via Groq Whisper `/audio/translations`.
+- **🎛️ Custom Modes &amp; App Rules:** Build reusable custom prompts and automatically match them to specific apps (e.g., GitHub, Slack, Gmail).
+- **📝 AI Meeting Notetaker:** Turn raw voice notes into structured **Summary**, **Key Decisions**, and **Action Items** with one click.
+- **🎙️ Always-Warm Mic, Whisper Mode &amp; Bluetooth Guard:** Keep your mic primed on standby for `0 ms` capture start, boost quiet speech (`3×` gain + compressor), and get automatic Bluetooth headset lag tips.
 - **🎯 Active-App Tone Matching:** Automatically detects your focused window on Linux, Windows, and macOS and adapts formatting for IDEs/terminals (`code`), email clients (`email`), chat (`casual`), or notes (`concise`).
 - **🔍 History &amp; Word-Level Diff Inspector:** Every dictation is saved locally with `Cleaned | Raw | Changes` diff highlighting, `"Why this result"` reasoning, and JSON/TXT export.
 - **📖 Personal Dictionary &amp; Whisper Prompt Biasing:** Pin custom names, technical terms, and up to 3 languages directly into Whisper's prompt hints so jargon is spelled right on the first try.

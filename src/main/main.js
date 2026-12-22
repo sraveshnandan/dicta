@@ -15,12 +15,20 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { Store } = require('./store');
-const { transcribeAudio, runCleanupLLM, verifyApiKey, prewarmGroqConnection } = require('./groq');
+const {
+  transcribeAudio,
+  translateAudioToEnglish,
+  runCleanupLLM,
+  summarizeNote,
+  verifyApiKey,
+  prewarmGroqConnection
+} = require('./groq');
 const {
   writeClipboard,
   pasteTextAtCursor,
   pressEnterKey,
   grabSelectedText,
+  getPrimarySelection,
   getCapabilities,
   getActiveAppContext,
   inferToneFromApp,
@@ -475,6 +483,11 @@ ipcMain.handle('shell:openExternal', async (_, url) => {
   return false;
 });
 
+ipcMain.handle('notes:summarize', async (_, text) => {
+  const summary = await summarizeNote({ text, apiKey: store.getApiKey() });
+  return { ok: true, summary };
+});
+
 ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, durationSec }) => {
   const t0 = Date.now();
   if (!wavBytes || wavBytes.byteLength < 1000) {
@@ -499,20 +512,29 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
     : '';
   const promptHint = [langHint, dictTerms.join(', ')].filter(Boolean).join(' ').slice(0, 400);
 
-  // Detect active app context in parallel with Whisper transcription
+  // Detect active app context & primary screen selection in parallel with Whisper
   const activeAppPromise = cfg.autoTone !== false ? getActiveAppContext() : Promise.resolve({ appName: '', title: '' });
+  const surroundingPromise = cfg.contextAware !== false ? getPrimarySelection() : Promise.resolve('');
 
-  // 1. Transcribe with Groq Whisper large-v3-turbo
+  // 1. Transcribe (or Translate to English) with Groq Whisper
   let rawTranscript = '';
   try {
-    rawTranscript = await transcribeAudio({
-      wavBuffer: Buffer.from(wavBytes),
-      filename: filename || 'audio.webm',
-      mimeType: mimeType || 'audio/webm',
-      apiKey,
-      language: effectiveLang,
-      promptHint
-    });
+    rawTranscript = cfg.translateToEnglish
+      ? await translateAudioToEnglish({
+          wavBuffer: Buffer.from(wavBytes),
+          filename: filename || 'audio.webm',
+          mimeType: mimeType || 'audio/webm',
+          apiKey,
+          promptHint
+        })
+      : await transcribeAudio({
+          wavBuffer: Buffer.from(wavBytes),
+          filename: filename || 'audio.webm',
+          mimeType: mimeType || 'audio/webm',
+          apiKey,
+          language: effectiveLang,
+          promptHint
+        });
   } catch (err) {
     if (/invalid_media_file/i.test(err.message)) {
       return { empty: true, reason: `Groq rejected media (${wavBytes.byteLength} bytes)`, text: '', timings: { whisperMs: Date.now() - t0, llmMs: 0, pasteMs: 0, totalMs: Date.now() - t0 } };
@@ -520,8 +542,17 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
     throw err;
   }
   const whisperMs = Date.now() - t0;
-  const appCtx = await activeAppPromise;
-  const inferredMode = (cfg.autoTone !== false && cfg.mode === 'clean' && inferToneFromApp(appCtx)) || cfg.mode;
+  const [appCtx, surroundingText] = await Promise.all([activeAppPromise, surroundingPromise]);
+  const appHay = `${appCtx.appName || ''} ${appCtx.title || ''}`.toLowerCase();
+  const matchedCustom = (state.customModes || []).find((m) => {
+    if (cfg.activeCustomModeId && m.id === cfg.activeCustomModeId && cfg.mode === 'custom') return true;
+    if (!m.appMatch) return false;
+    return appHay.includes(m.appMatch.toLowerCase());
+  });
+  const inferredMode = matchedCustom
+    ? 'custom'
+    : ((cfg.autoTone !== false && cfg.mode === 'clean' && inferToneFromApp(appCtx)) || cfg.mode);
+  const effectiveCustomPrompt = matchedCustom ? matchedCustom.prompt : cfg.customPrompt;
 
   if (!rawTranscript) {
     return { empty: true, reason: `Groq returned empty transcript (${wavBytes.byteLength} bytes)`, text: '', timings: { whisperMs, llmMs: 0, pasteMs: 0, totalMs: Date.now() - t0 } };
@@ -570,10 +601,12 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
         working = await runCleanupLLM({
           text: working,
           mode: inferredMode,
-          customPrompt: cfg.customPrompt,
+          customPrompt: effectiveCustomPrompt,
           dictTerms,
           apiKey,
-          isCommand: false
+          isCommand: false,
+          appContext: appCtx,
+          surroundingText
         });
         working = applyDictionary(working, state.dict);
       } catch (err) {
