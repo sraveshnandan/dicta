@@ -74,7 +74,8 @@ test('HTML & CSS files exist and contain required element IDs', () => {
   const html = fs.readFileSync(path.join(rootDir, 'src/renderer/index.html'), 'utf8');
   const requiredIds = [
     'nav', 'talkBtn', 'wave', 'recentList', 'histList', 'histDetail',
-    'notesList', 'dictList', 'snipList', 'actionsList', 'langGrid', 'wizardBackdrop'
+    'notesList', 'dictList', 'snipList', 'actionsList', 'langGrid', 'wizardBackdrop',
+    'contextAwareChk', 'translateEnChk', 'noteSummarizeBtn', 'customModeList', 'btMicTip'
   ];
   for (const id of requiredIds) {
     assert.ok(html.includes(`id="${id}"`), `Missing id="${id}" in index.html`);
@@ -99,4 +100,31 @@ test('inferToneFromApp maps Linux, Windows, and macOS apps accurately', () => {
   assert.equal(inferToneFromApp({ appName: 'thunderbird', title: 'Compose' }), 'email');
   assert.equal(inferToneFromApp({ appName: 'Obsidian', title: 'Daily' }), 'notes');
   assert.equal(inferToneFromApp({ appName: 'Slack', title: '#general' }), null);
+});
+
+test('groq.js supports screen context prompt building, translation, and note summarization', async () => {
+  const groq = require(path.join(rootDir, 'src/main/groq.js'));
+  assert.equal(typeof groq.translateAudioToEnglish, 'function');
+  assert.equal(typeof groq.summarizeNote, 'function');
+  assert.equal(typeof groq.buildCleanupSystemPrompt, 'function');
+
+  const prompt = groq.buildCleanupSystemPrompt({
+    mode: 'code',
+    dictTerms: ['Hyprland', 'Zustand'],
+    text: 'refactor cart store',
+    appContext: { appName: 'Code', title: 'cartStore.ts' },
+    surroundingText: 'export const useCartStore = create(...)'
+  });
+  assert.ok(prompt.includes('Hyprland, Zustand'));
+  assert.ok(prompt.includes('Code — cartStore.ts'));
+  assert.ok(prompt.includes('useCartStore'));
+
+  await assert.rejects(
+    () => groq.translateAudioToEnglish({ wavBuffer: Buffer.alloc(16), apiKey: '' }),
+    /Missing Groq API key/
+  );
+  await assert.rejects(
+    () => groq.summarizeNote({ text: 'hello', apiKey: '' }),
+    /Missing Groq API key/
+  );
 });

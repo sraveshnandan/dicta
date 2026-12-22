@@ -31,6 +31,10 @@ const DEFAULT_STATE = {
     warmMic: false,
     whisperMode: false,
     autoTone: true,
+    contextAware: true,
+    translateToEnglish: false,
+    holdToTalk: false,
+    activeCustomModeId: '',
     theme: 'system',
     onboarded: false
   },
@@ -38,6 +42,7 @@ const DEFAULT_STATE = {
   notes: [],
   dict: [],
   snips: [],
+  customModes: [],
   use: []
 };
 
@@ -80,6 +85,7 @@ class Store {
         notes: Array.isArray(parsed.notes) ? parsed.notes.slice(0, 200) : [],
         dict: Array.isArray(parsed.dict) ? parsed.dict : [],
         snips: Array.isArray(parsed.snips) ? parsed.snips : [],
+        customModes: Array.isArray(parsed.customModes) ? parsed.customModes : [],
         use: Array.isArray(parsed.use) ? parsed.use : []
       };
 
@@ -116,6 +122,7 @@ class Store {
       if (Array.isArray(partial.notes)) this.state.notes = partial.notes.slice(0, 200);
       if (Array.isArray(partial.dict)) this.state.dict = partial.dict;
       if (Array.isArray(partial.snips)) this.state.snips = partial.snips;
+      if (Array.isArray(partial.customModes)) this.state.customModes = partial.customModes;
       if (Array.isArray(partial.use)) this.state.use = partial.use;
     }
 

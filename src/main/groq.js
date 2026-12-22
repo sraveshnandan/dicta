@@ -187,9 +187,67 @@ async function transcribeAudio({ wavBuffer, filename, mimeType, apiKey, language
 }
 
 /**
+ * Translate non-English speech audio directly into English text via Groq Whisper (/audio/translations).
+ */
+async function translateAudioToEnglish({ wavBuffer, filename, mimeType, apiKey, promptHint }) {
+  if (!apiKey) {
+    throw new Error('Missing Groq API key. Add it in Settings.');
+  }
+
+  const { boundary, body } = buildMultipartWav({
+    wavBuffer,
+    filename: filename || 'audio.wav',
+    mimeType: mimeType || 'audio/wav',
+    fields: {
+      model: 'whisper-large-v3',
+      response_format: 'text',
+      temperature: '0',
+      prompt: promptHint ? promptHint.trim().slice(0, 400) : ''
+    }
+  });
+
+  const res = await httpsRequestWithRetry({
+    method: 'POST',
+    path: '/audio/translations',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': `multipart/form-data; boundary=${boundary}`,
+      'Content-Length': body.length
+    },
+    body,
+    timeoutMs: 15000
+  });
+
+  if (res.status < 200 || res.status >= 300) {
+    throw new Error(`Groq Whisper Translation error (${res.status}): ${res.body || res.statusMessage}`);
+  }
+
+  return res.body.trim();
+}
+
+function buildCleanupSystemPrompt({ mode, customPrompt, dictTerms, text, appContext, surroundingText }) {
+  const basePrompt = mode === 'custom'
+    ? (customPrompt && customPrompt.trim()) || MODE_PROMPTS.clean
+    : (MODE_PROMPTS[mode] || MODE_PROMPTS.clean);
+  const dictNote = dictTerms && dictTerms.length
+    ? `\nPrefer these exact spellings when relevant: ${dictTerms.join(', ')}.`
+    : '';
+  const appNote = appContext && (appContext.appName || appContext.title)
+    ? `\nActive app context: ${[appContext.appName, appContext.title].filter(Boolean).join(' — ').slice(0, 140)}.`
+    : '';
+  const screenNote = surroundingText && surroundingText.trim()
+    ? `\nHighlighted screen text for spelling/context reference only (do not repeat unless dictated): ${surroundingText.trim().slice(0, 350)}`
+    : '';
+  const tokenNote = /\[\[(NP|NL)\]\]/.test(text || '')
+    ? '\nPreserve [[NP]] and [[NL]] markers verbatim.'
+    : '';
+  return `${basePrompt}${dictNote}${appNote}${screenNote}${tokenNote}`;
+}
+
+/**
  * Clean up dictated text or execute a voice command using the user's available Groq chat models.
  */
-async function runCleanupLLM({ text, mode, customPrompt, dictTerms, apiKey, selectedText, isCommand }) {
+async function runCleanupLLM({ text, mode, customPrompt, dictTerms, apiKey, selectedText, isCommand, appContext, surroundingText }) {
   if (!apiKey) {
     throw new Error('Missing Groq API key. Add it in Settings.');
   }
@@ -205,16 +263,7 @@ async function runCleanupLLM({ text, mode, customPrompt, dictTerms, apiKey, sele
       ? `Instruction: ${text}\n\nSelected text:\n${selectedText}`
       : `Instruction: ${text}`;
   } else {
-    const basePrompt = mode === 'custom'
-      ? (customPrompt && customPrompt.trim()) || MODE_PROMPTS.clean
-      : (MODE_PROMPTS[mode] || MODE_PROMPTS.clean);
-    const dictNote = dictTerms && dictTerms.length
-      ? `\nPrefer these exact spellings when relevant: ${dictTerms.join(', ')}.`
-      : '';
-    const tokenNote = /\[\[(NP|NL)\]\]/.test(text)
-      ? '\nPreserve [[NP]] and [[NL]] markers verbatim.'
-      : '';
-    systemPrompt = `${basePrompt}${dictNote}${tokenNote}`;
+    systemPrompt = buildCleanupSystemPrompt({ mode, customPrompt, dictTerms, text, appContext, surroundingText });
     userContent = text;
   }
 
@@ -299,9 +348,72 @@ function prewarmGroqConnection() {
   httpsRequestOnce({ method: 'HEAD', path: '/models', headers: {}, timeoutMs: 3000 }).catch(() => {});
 }
 
+/**
+ * Summarize a meeting note into structured Summary, Decisions, and Action Items.
+ */
+async function summarizeNote({ text, apiKey }) {
+  if (!apiKey) {
+    throw new Error('Missing Groq API key. Add it in Settings.');
+  }
+  const clean = (text || '').trim();
+  if (!clean) {
+    throw new Error('Note is empty. Dictate or type some notes first.');
+  }
+
+  const models = await getAvailableChatModels(apiKey, true);
+  const systemPrompt =
+    'You are Dicta Meeting Notetaker. Convert the raw meeting note into clean Markdown with three concise sections: "## Summary", "## Key Decisions" (omit if none), and "## Action Items" (checkbox bullets "- [ ] ..."). Keep facts exact and concise.';
+
+  let lastErr = null;
+  for (const model of models.slice(0, 4)) {
+    try {
+      const payload = Buffer.from(
+        JSON.stringify({
+          model,
+          temperature: 0.15,
+          max_tokens: 900,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: clean.slice(0, 12000) }
+          ]
+        }),
+        'utf8'
+      );
+
+      const res = await httpsRequestWithRetry({
+        method: 'POST',
+        path: '/chat/completions',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+          'Content-Length': payload.length
+        },
+        body: payload,
+        timeoutMs: 12000
+      });
+
+      if (res.status < 200 || res.status >= 300) {
+        lastErr = new Error(`Groq LLM (${model}) error ${res.status}: ${res.body}`);
+        continue;
+      }
+
+      const data = JSON.parse(res.body);
+      const out = data?.choices?.[0]?.message?.content?.trim();
+      if (out) return out;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  if (lastErr) throw lastErr;
+  return clean;
+}
+
 module.exports = {
   transcribeAudio,
+  translateAudioToEnglish,
   runCleanupLLM,
+  buildCleanupSystemPrompt,
+  summarizeNote,
   verifyApiKey,
   prewarmGroqConnection,
   buildMultipartWav,

@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('voxa', {
   openDataDir: () => ipcRenderer.invoke('app:openDataDir'),
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   processDictation: (payload) => ipcRenderer.invoke('dictation:process', payload),
+  summarizeNote: (text) => ipcRenderer.invoke('notes:summarize', text),
   onNavView: (cb) => {
     const handler = (_, view) => cb(view);
     ipcRenderer.on('nav:view', handler);
