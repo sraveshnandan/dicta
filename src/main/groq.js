@@ -408,9 +408,58 @@ async function summarizeNote({ text, apiKey }) {
   return clean;
 }
 
+const MAX_AUDIO_CHUNK_BYTES = 20 * 1024 * 1024;
+
+/**
+ * Split a RIFF/WAVE buffer into <= maxBytes WAV chunks preserving valid 44-byte headers.
+ * Non-WAV buffers (e.g., WebM) are returned as a single chunk unless split is not possible.
+ */
+function splitWavIntoChunks(wavBuffer, maxBytes = MAX_AUDIO_CHUNK_BYTES) {
+  const buf = Buffer.isBuffer(wavBuffer) ? wavBuffer : Buffer.from(wavBuffer);
+  if (buf.length <= maxBytes) return [buf];
+
+  const isRiff = buf.length > 44 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WAVE';
+  if (!isRiff) return [buf];
+
+  const header = buf.subarray(0, 44);
+  const pcm = buf.subarray(44);
+  const blockAlign = header.readUInt16LE(32) || 2;
+  const maxPcm = Math.floor((maxBytes - 44) / blockAlign) * blockAlign;
+  if (maxPcm <= 0) return [buf];
+
+  const chunks = [];
+  for (let offset = 0; offset < pcm.length; offset += maxPcm) {
+    const slice = pcm.subarray(offset, offset + maxPcm);
+    const out = Buffer.allocUnsafe(44 + slice.length);
+    header.copy(out, 0);
+    out.writeUInt32LE(36 + slice.length, 4);
+    out.writeUInt32LE(slice.length, 40);
+    slice.copy(out, 44);
+    chunks.push(out);
+  }
+  return chunks;
+}
+
+/**
+ * Transcribe (or translate) long recordings by automatically splitting >20 MB WAV audio into chunks.
+ */
+async function transcribeLongAudio({ wavBuffer, filename, mimeType, apiKey, language, promptHint, translateToEnglish = false }) {
+  const chunks = splitWavIntoChunks(wavBuffer);
+  const results = [];
+  for (const chunk of chunks) {
+    const text = translateToEnglish
+      ? await translateAudioToEnglish({ wavBuffer: chunk, filename, mimeType, apiKey, promptHint })
+      : await transcribeAudio({ wavBuffer: chunk, filename, mimeType, apiKey, language, promptHint });
+    if (text) results.push(text);
+  }
+  return results.join(' ').trim();
+}
+
 module.exports = {
   transcribeAudio,
   translateAudioToEnglish,
+  transcribeLongAudio,
+  splitWavIntoChunks,
   runCleanupLLM,
   buildCleanupSystemPrompt,
   summarizeNote,

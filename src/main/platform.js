@@ -325,7 +325,7 @@ async function registerHyprBinds(bindings) {
     return false;
   }
   await unregisterHyprBinds();
-  for (const { acc, url } of bindings) {
+  for (const { acc, url, holdToTalk, releaseUrl } of bindings) {
     const hk = acceleratorToHyprKey(acc);
     if (!hk) continue;
     try {
@@ -335,6 +335,14 @@ async function registerHyprBinds(bindings) {
         { timeout: 1500 }
       );
       activeHyprBinds.push(hk);
+      if (holdToTalk && releaseUrl) {
+        // Register release bind (bindr) on Hyprland for Hold-to-Talk
+        await execFileAsync(
+          'hyprctl',
+          ['eval', `if hl.bindr then hl.bindr('${hk}', hl.dsp.exec_cmd('curl -s "${releaseUrl}" >/dev/null')) end`],
+          { timeout: 1500 }
+        ).catch(() => {});
+      }
     } catch {
       // Ignore individual bind failure
     }

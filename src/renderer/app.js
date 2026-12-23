@@ -954,6 +954,10 @@ function renderAll() {
   $('autoPasteChk').checked = cfg.autoPaste !== false;
   $('showPillChk').checked = cfg.showPill !== false;
   $('notifyChk').checked = cfg.notify !== false;
+  if ($('holdToTalkChk')) $('holdToTalkChk').checked = Boolean(cfg.holdToTalk);
+  if ($('offlineFallbackChk')) $('offlineFallbackChk').checked = Boolean(cfg.offlineFallback);
+  if ($('whisperCliPathInput')) $('whisperCliPathInput').value = cfg.whisperCppPath || 'whisper-cli';
+  if ($('whisperModelPathInput')) $('whisperModelPathInput').value = cfg.whisperModelPath || '';
 
   const dq = ($('dictSearch').value || '').trim().toLowerCase();
   const fDict = dq ? dict.filter((d) => d.from.toLowerCase().includes(dq) || d.to.toLowerCase().includes(dq)) : dict;
@@ -1496,8 +1500,72 @@ async function init() {
   bindChk('autoPasteChk', 'autoPaste');
   bindChk('showPillChk', 'showPill');
   bindChk('notifyChk', 'notify');
+  if ($('holdToTalkChk')) bindChk('holdToTalkChk', 'holdToTalk');
+  if ($('offlineFallbackChk')) bindChk('offlineFallbackChk', 'offlineFallback');
+  if ($('whisperCliPathInput')) {
+    $('whisperCliPathInput').addEventListener('change', async (e) => {
+      state = await window.voxa.saveState({ cfg: { whisperCppPath: e.target.value.trim() || 'whisper-cli' } });
+    });
+  }
+  if ($('whisperModelPathInput')) {
+    $('whisperModelPathInput').addEventListener('change', async (e) => {
+      state = await window.voxa.saveState({ cfg: { whisperModelPath: e.target.value.trim() } });
+    });
+  }
+
+  let updaterPhase = 'idle';
+  if ($('checkUpdateBtn')) {
+    $('checkUpdateBtn').addEventListener('click', async () => {
+      $('updateStatusTxt').textContent = 'Checking for updates…';
+      const res = await window.voxa.checkForUpdates();
+      if (!res?.ok && res?.message) {
+        $('updateStatusTxt').textContent = res.message;
+      }
+    });
+  }
+  if ($('updateActionBtn')) {
+    $('updateActionBtn').addEventListener('click', async () => {
+      if (updaterPhase === 'available') {
+        await window.voxa.downloadUpdate();
+      } else if (updaterPhase === 'downloaded') {
+        await window.voxa.installUpdate();
+      }
+    });
+  }
+  window.voxa.onUpdaterStatus((p) => {
+    const txt = $('updateStatusTxt');
+    const act = $('updateActionBtn');
+    if (!txt || !act) return;
+    if (p.state === 'checking') {
+      txt.textContent = 'Checking GitHub Releases…';
+    } else if (p.state === 'up-to-date') {
+      txt.textContent = `You are on the latest version${p.version ? ` (v${p.version})` : ''}.`;
+      act.classList.add('hidden');
+    } else if (p.state === 'available') {
+      updaterPhase = 'available';
+      txt.textContent = `Update v${p.version} is available!`;
+      act.textContent = 'Download Update';
+      act.classList.remove('hidden');
+    } else if (p.state === 'downloading') {
+      txt.textContent = `Downloading update… ${p.percent || 0}%`;
+    } else if (p.state === 'downloaded') {
+      updaterPhase = 'downloaded';
+      txt.textContent = `Update v${p.version} ready to install.`;
+      act.textContent = 'Restart & Install';
+      act.classList.remove('hidden');
+    } else if (p.state === 'error') {
+      txt.textContent = p.message || 'Update check failed.';
+    }
+  });
 
   window.voxa.onToggleRecording(toggleRecording);
+  window.voxa.onStartRecording(() => {
+    if (!recording && !starting) startRecording(false);
+  });
+  window.voxa.onStopRecording(() => {
+    if (recording) stopRecording();
+    else if (starting) cancelPendingStart = true;
+  });
   window.voxa.onNavView((v) => switchView(v));
   window.voxa.onStateUpdated((next) => {
     state = next;

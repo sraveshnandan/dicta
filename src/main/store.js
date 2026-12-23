@@ -34,6 +34,9 @@ const DEFAULT_STATE = {
     contextAware: true,
     translateToEnglish: false,
     holdToTalk: false,
+    offlineFallback: false,
+    whisperCppPath: 'whisper-cli',
+    whisperModelPath: '',
     activeCustomModeId: '',
     theme: 'system',
     onboarded: false

@@ -18,11 +18,19 @@ const { Store } = require('./store');
 const {
   transcribeAudio,
   translateAudioToEnglish,
+  transcribeLongAudio,
   runCleanupLLM,
   summarizeNote,
   verifyApiKey,
   prewarmGroqConnection
 } = require('./groq');
+const { transcribeOffline } = require('./offline');
+let autoUpdater = null;
+try {
+  ({ autoUpdater } = require('electron-updater'));
+} catch {
+  autoUpdater = null;
+}
 const {
   writeClipboard,
   pasteTextAtCursor,
@@ -75,6 +83,10 @@ function startTriggerServer() {
       const u = req.url || '/';
       if (u === '/toggle') {
         if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('recording:toggle');
+      } else if (u === '/start') {
+        if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('recording:start');
+      } else if (u === '/stop') {
+        if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('recording:stop');
       } else if (u === '/paste-last') {
         const last = store.state.hist?.[0];
         if (last?.text) await pasteTextAtCursor(last.text);
@@ -260,8 +272,14 @@ function registerAllHotkeys(shortcuts) {
   activeHotkey = s.dictate || null;
   if (triggerPort) {
     const base = `http://127.0.0.1:${triggerPort}`;
+    const holdToTalk = Boolean(store.state.cfg?.holdToTalk);
     registerHyprBinds([
-      { acc: s.dictate, url: `${base}/toggle` },
+      {
+        acc: s.dictate,
+        url: holdToTalk ? `${base}/start` : `${base}/toggle`,
+        holdToTalk,
+        releaseUrl: `${base}/stop`
+      },
       { acc: s.pasteLast, url: `${base}/paste-last` },
       { acc: s.openNotes, url: `${base}/notes` },
       { acc: s.showLastChanges, url: `${base}/history` }
@@ -382,7 +400,11 @@ app.on('window-all-closed', () => {
 ipcMain.handle('state:load', () => store.getPublicState());
 
 ipcMain.handle('state:save', (_, partial) => {
+  const prevHold = Boolean(store.state.cfg?.holdToTalk);
   const next = store.save(partial);
+  if (partial?.cfg && typeof partial.cfg.holdToTalk === 'boolean' && partial.cfg.holdToTalk !== prevHold) {
+    registerAllHotkeys(next.cfg.shortcuts);
+  }
   if (tray) tray.setContextMenu(buildTrayMenu());
   return next;
 });
@@ -488,6 +510,47 @@ ipcMain.handle('notes:summarize', async (_, text) => {
   return { ok: true, summary };
 });
 
+function sendUpdaterStatus(payload) {
+  if (mainWin && !mainWin.isDestroyed()) {
+    mainWin.webContents.send('updater:status', payload);
+  }
+}
+
+if (autoUpdater) {
+  autoUpdater.autoDownload = false;
+  autoUpdater.on('checking-for-update', () => sendUpdaterStatus({ state: 'checking' }));
+  autoUpdater.on('update-available', (info) => sendUpdaterStatus({ state: 'available', version: info?.version || '' }));
+  autoUpdater.on('update-not-available', (info) => sendUpdaterStatus({ state: 'up-to-date', version: info?.version || '' }));
+  autoUpdater.on('download-progress', (p) => sendUpdaterStatus({ state: 'downloading', percent: Math.round(p?.percent || 0) }));
+  autoUpdater.on('update-downloaded', (info) => sendUpdaterStatus({ state: 'downloaded', version: info?.version || '' }));
+  autoUpdater.on('error', (err) => sendUpdaterStatus({ state: 'error', message: err?.message || 'Update check failed' }));
+}
+
+ipcMain.handle('updater:check', async () => {
+  if (!autoUpdater || !app.isPackaged) {
+    return { ok: false, dev: !app.isPackaged, message: app.isPackaged ? 'Updater unavailable' : 'Updates are checked in packaged builds.' };
+  }
+  try {
+    const res = await autoUpdater.checkForUpdates();
+    return { ok: true, version: res?.updateInfo?.version || '' };
+  } catch (err) {
+    return { ok: false, message: err.message };
+  }
+});
+
+ipcMain.handle('updater:download', async () => {
+  if (!autoUpdater || !app.isPackaged) return { ok: false };
+  await autoUpdater.downloadUpdate();
+  return { ok: true };
+});
+
+ipcMain.handle('updater:install', () => {
+  if (autoUpdater && app.isPackaged) {
+    quitting = true;
+    autoUpdater.quitAndInstall();
+  }
+});
+
 ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, durationSec }) => {
   const t0 = Date.now();
   if (!wavBytes || wavBytes.byteLength < 1000) {
@@ -516,30 +579,46 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
   const activeAppPromise = cfg.autoTone !== false ? getActiveAppContext() : Promise.resolve({ appName: '', title: '' });
   const surroundingPromise = cfg.contextAware !== false ? getPrimarySelection() : Promise.resolve('');
 
-  // 1. Transcribe (or Translate to English) with Groq Whisper
+  // 1. Transcribe (or Translate to English) with Groq Whisper (auto-chunks >20MB WAV) + Offline Fallback
   let rawTranscript = '';
+  let usedOffline = false;
+  const wavBuf = Buffer.from(wavBytes);
   try {
-    rawTranscript = cfg.translateToEnglish
-      ? await translateAudioToEnglish({
-          wavBuffer: Buffer.from(wavBytes),
-          filename: filename || 'audio.webm',
-          mimeType: mimeType || 'audio/webm',
-          apiKey,
-          promptHint
-        })
-      : await transcribeAudio({
-          wavBuffer: Buffer.from(wavBytes),
-          filename: filename || 'audio.webm',
-          mimeType: mimeType || 'audio/webm',
-          apiKey,
-          language: effectiveLang,
-          promptHint
-        });
+    if (!apiKey && cfg.offlineFallback) {
+      usedOffline = true;
+      rawTranscript = await transcribeOffline({
+        wavBuffer: wavBuf,
+        whisperCppPath: cfg.whisperCppPath,
+        whisperModelPath: cfg.whisperModelPath,
+        language: effectiveLang
+      });
+    } else {
+      rawTranscript = await transcribeLongAudio({
+        wavBuffer: wavBuf,
+        filename: filename || 'audio.webm',
+        mimeType: mimeType || 'audio/webm',
+        apiKey,
+        language: effectiveLang,
+        promptHint,
+        translateToEnglish: Boolean(cfg.translateToEnglish)
+      });
+    }
   } catch (err) {
     if (/invalid_media_file/i.test(err.message)) {
       return { empty: true, reason: `Groq rejected media (${wavBytes.byteLength} bytes)`, text: '', timings: { whisperMs: Date.now() - t0, llmMs: 0, pasteMs: 0, totalMs: Date.now() - t0 } };
     }
-    throw err;
+    const isNetworkErr = /Network error calling Groq|ETIMEDOUT|ENOTFOUND|EAI_AGAIN/i.test(err.message);
+    if (cfg.offlineFallback && isNetworkErr) {
+      usedOffline = true;
+      rawTranscript = await transcribeOffline({
+        wavBuffer: wavBuf,
+        whisperCppPath: cfg.whisperCppPath,
+        whisperModelPath: cfg.whisperModelPath,
+        language: effectiveLang
+      });
+    } else {
+      throw err;
+    }
   }
   const whisperMs = Date.now() - t0;
   const [appCtx, surroundingText] = await Promise.all([activeAppPromise, surroundingPromise]);
@@ -592,6 +671,7 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
 
     const wordCount = working.split(/\s+/).filter(Boolean).length;
     const needsAI =
+      !usedOffline &&
       cfg.aiClean &&
       inferredMode !== 'raw' &&
       (inferredMode !== 'clean' || wordCount >= 10 || /\b(um|uh|actually|wait|sorry|like)\b/i.test(working));
