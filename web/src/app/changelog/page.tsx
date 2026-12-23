@@ -14,7 +14,24 @@ export default function ChangelogPage() {
 
         <div className="doc-card" style={{ marginTop: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-            <span className="hero-pill-badge">v1.2.0 — LATEST</span>
+            <span className="hero-pill-badge">v1.3.0 — LATEST</span>
+            <span className="eyebrow">2026-12-23</span>
+          </div>
+          <h3>Clipboard Restore, Silence Auto-Stop, History Re-run &amp; Backups</h3>
+          <p style={{ marginBottom: '12px' }}>
+            Everyday usability upgrades for hands-free dictation, zero clipboard loss, and portable backups.
+          </p>
+          <ul>
+            <li><strong>Restore Previous Clipboard:</strong> Snapshots your clipboard before auto-pasting and restores it right after paste completes.</li>
+            <li><strong>Auto-Stop on Silence (VAD):</strong> Hands-free recording automatically stops and pastes after 1.8s of trailing silence once speech is detected.</li>
+            <li><strong>History &quot;Re-run as…&quot;:</strong> Re-format any past dictation into Clean, Email, Code, or Notes with one click without re-speaking.</li>
+            <li><strong>Export / Import Backup &amp; Notes Counter:</strong> Portable JSON backup for Dictionary, Snippets, Custom Modes, and Settings (API key excluded), plus live word/character count in Notes.</li>
+          </ul>
+        </div>
+
+        <div className="doc-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+            <span className="hero-pill-badge">v1.2.0</span>
             <span className="eyebrow">2026-12-22</span>
           </div>
           <h3>Auto-Updater, Hold-to-Talk, Long-Form Chunking &amp; Offline Fallback</h3>

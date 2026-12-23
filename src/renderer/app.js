@@ -248,6 +248,9 @@ function drawIdleWave() {
   }
 }
 
+let heardSpeech = false;
+let lastSpeechAt = 0;
+
 function drawLiveWave() {
   if (!recording || !analyser) return;
   const canvas = $('wave');
@@ -269,9 +272,24 @@ function drawLiveWave() {
   }
 
   const now = performance.now();
+  const avgLevel = sum / Math.max(1, bars);
+  if (avgLevel > 0.045) {
+    heardSpeech = true;
+    lastSpeechAt = now;
+  } else if (
+    state?.cfg?.autoStopSilence &&
+    heardSpeech &&
+    !noteDictateMode &&
+    now - recStartTime > 1500 &&
+    now - lastSpeechAt > 1800
+  ) {
+    stopRecording();
+    return;
+  }
+
   if (now - lastPillPush > 45) {
     lastPillPush = now;
-    const level = Math.min(1, (sum / bars) * 2.2);
+    const level = Math.min(1, avgLevel * 2.2);
     const elapsedSec = (now - recStartTime) / 1000;
     window.voxa.setPillState({ visible: true, status: 'listening', level, elapsedSec });
   }
@@ -412,6 +430,8 @@ async function startRecording(forNote = false) {
     starting = false;
     recording = true;
     recStartTime = performance.now();
+    heardSpeech = false;
+    lastSpeechAt = recStartTime;
     drawLiveWave();
   } catch (err) {
     starting = false;
@@ -757,10 +777,17 @@ function renderHistoryDetail(item) {
     </div>
 
     <div class="detail-footer">
-      <div style="display:flex;gap:8px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <button id="detPasteBtn" class="btn primary">Paste</button>
         <button id="detCopyBtn" class="btn">Copy</button>
         <button id="detAddWordBtn" class="btn">Add a word</button>
+        <select id="detRerunSel" style="width:auto;height:32px;font-size:12px;">
+          <option value="">Re-run as…</option>
+          <option value="clean">Clean</option>
+          <option value="email">Email</option>
+          <option value="code">Code</option>
+          <option value="notes">Notes</option>
+        </select>
       </div>
       <button id="detDelBtn" class="btn danger">Delete</button>
     </div>
@@ -782,6 +809,23 @@ function renderHistoryDetail(item) {
   $('detAddWordBtn').onclick = () => {
     $('dictTo').value = item.text.split(/\s+/)[0] || '';
     switchView('dict');
+  };
+  $('detRerunSel').onchange = async (e) => {
+    const targetMode = e.target.value;
+    if (!targetMode) return;
+    e.target.disabled = true;
+    try {
+      const res = await window.voxa.reprocessHistory({ id: item.id, mode: targetMode });
+      if (res?.ok && res.state) {
+        state = res.state;
+        renderAll();
+      }
+    } catch (err) {
+      showBanner(err.message || 'Could not re-process entry.', true);
+    } finally {
+      e.target.value = '';
+      e.target.disabled = false;
+    }
   };
   $('detDelBtn').onclick = async () => {
     state = await window.voxa.saveState({ hist: state.hist.filter((h) => h.id !== item.id) });
@@ -952,6 +996,8 @@ function renderAll() {
   $('whisperModeChk').checked = Boolean(cfg.whisperMode);
   $('warmMicChk').checked = Boolean(cfg.warmMic);
   $('autoPasteChk').checked = cfg.autoPaste !== false;
+  if ($('restoreClipboardChk')) $('restoreClipboardChk').checked = cfg.restoreClipboard !== false;
+  if ($('autoStopSilenceChk')) $('autoStopSilenceChk').checked = Boolean(cfg.autoStopSilence);
   $('showPillChk').checked = cfg.showPill !== false;
   $('notifyChk').checked = cfg.notify !== false;
   if ($('holdToTalkChk')) $('holdToTalkChk').checked = Boolean(cfg.holdToTalk);
@@ -1498,6 +1544,38 @@ async function init() {
     syncWarmMic();
   });
   bindChk('autoPasteChk', 'autoPaste');
+  if ($('restoreClipboardChk')) bindChk('restoreClipboardChk', 'restoreClipboard');
+  if ($('autoStopSilenceChk')) bindChk('autoStopSilenceChk', 'autoStopSilence');
+  if ($('noteBodyInput')) {
+    const updateNoteStats = () => {
+      const val = $('noteBodyInput').value || '';
+      const words = val.trim() ? val.trim().split(/\s+/).length : 0;
+      const el = $('noteStats');
+      if (el) el.textContent = `${words} word${words === 1 ? '' : 's'} · ${val.length} chars`;
+    };
+    $('noteBodyInput').addEventListener('input', updateNoteStats);
+    updateNoteStats();
+  }
+  if ($('exportBackupBtn')) {
+    $('exportBackupBtn').addEventListener('click', async () => {
+      const res = await window.voxa.exportBackup();
+      if (res?.ok) $('updateStatusTxt').textContent = `Backup exported to ${res.filePath}`;
+    });
+  }
+  if ($('importBackupBtn')) {
+    $('importBackupBtn').addEventListener('click', async () => {
+      try {
+        const res = await window.voxa.importBackup();
+        if (res?.ok && res.state) {
+          state = res.state;
+          renderAll();
+          $('updateStatusTxt').textContent = 'Backup imported successfully.';
+        }
+      } catch (err) {
+        showBanner(err.message || 'Invalid backup JSON file.', true);
+      }
+    });
+  }
   bindChk('showPillChk', 'showPill');
   bindChk('notifyChk', 'notify');
   if ($('holdToTalkChk')) bindChk('holdToTalkChk', 'holdToTalk');

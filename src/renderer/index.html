@@ -233,10 +233,13 @@
             <label for="noteBodyInput">Content</label>
             <textarea id="noteBodyInput" style="min-height:170px;" placeholder="Start typing or click Dictate Note…"></textarea>
           </div>
-          <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
-            <button id="noteSummarizeBtn" class="btn">Summarize &amp; Action Items</button>
-            <button id="copyNoteBtn" class="btn">Copy</button>
-            <button id="saveNoteBtn" class="btn primary">Save Note</button>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <span id="noteStats" class="subtitle" style="margin:0;font-family:var(--mono);font-size:11px;">0 words · 0 chars</span>
+            <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+              <button id="noteSummarizeBtn" class="btn">Summarize &amp; Action Items</button>
+              <button id="copyNoteBtn" class="btn">Copy</button>
+              <button id="saveNoteBtn" class="btn primary">Save Note</button>
+            </div>
           </div>
         </div>
 
@@ -438,6 +441,20 @@
             </div>
             <div class="toggle-row">
               <div>
+                <strong>Restore Previous Clipboard</strong>
+                <div class="subtitle" style="margin:0;">Restores whatever you had copied right after auto-pasting dictation</div>
+              </div>
+              <label class="switch"><input id="restoreClipboardChk" type="checkbox" /><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Auto-Stop on Silence</strong>
+                <div class="subtitle" style="margin:0;">Automatically stop recording &amp; paste after 1.8s of silence once you finish speaking</div>
+              </div>
+              <label class="switch"><input id="autoStopSilenceChk" type="checkbox" /><span class="slider"></span></label>
+            </div>
+            <div class="toggle-row">
+              <div>
                 <strong>Floating Bar Overlay</strong>
                 <div class="subtitle" style="margin:0;">Show graphite capsule bar while dictating</div>
               </div>
@@ -471,6 +488,8 @@
             <div class="card-header">
               <span class="card-title">System Readiness, Updates &amp; Diagnostics</span>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="exportBackupBtn" type="button" class="btn">Export Backup</button>
+                <button id="importBackupBtn" type="button" class="btn">Import Backup</button>
                 <button id="checkUpdateBtn" type="button" class="btn">Check Updates</button>
                 <button id="updateActionBtn" type="button" class="btn primary hidden">Download Update</button>
                 <button id="testPillBtn" type="button" class="btn">Test Bar</button>

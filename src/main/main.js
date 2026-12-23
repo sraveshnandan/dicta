@@ -33,6 +33,7 @@ try {
 }
 const {
   writeClipboard,
+  readClipboard,
   pasteTextAtCursor,
   pressEnterKey,
   grabSelectedText,
@@ -510,6 +511,79 @@ ipcMain.handle('notes:summarize', async (_, text) => {
   return { ok: true, summary };
 });
 
+ipcMain.handle('history:reprocess', async (_, { id, mode }) => {
+  const state = store.state;
+  const apiKey = store.getApiKey();
+  const idx = (state.hist || []).findIndex((h) => h.id === id);
+  if (idx < 0) throw new Error('History entry not found.');
+  const item = state.hist[idx];
+  const raw = item.raw || item.text || '';
+  const dictTerms = (state.dict || []).map((d) => (d.to || '').trim()).filter(Boolean);
+  const nextText = mode === 'raw'
+    ? raw
+    : await runCleanupLLM({
+        text: raw,
+        mode: mode || 'clean',
+        customPrompt: state.cfg.customPrompt,
+        dictTerms,
+        apiKey,
+        isCommand: false
+      });
+  const updated = {
+    ...item,
+    mode: mode || 'clean',
+    text: nextText,
+    words: nextText.split(/\s+/).filter(Boolean).length
+  };
+  const nextHist = [...state.hist];
+  nextHist[idx] = updated;
+  const nextState = store.save({ hist: nextHist });
+  return { ok: true, entry: updated, state: nextState };
+});
+
+ipcMain.handle('backup:export', async () => {
+  const { canceled, filePath } = await dialog.showSaveDialog(mainWin, {
+    defaultPath: `dicta-backup-${new Date().toISOString().slice(0, 10)}.json`,
+    filters: [{ name: 'JSON Backup', extensions: ['json'] }]
+  });
+  if (canceled || !filePath) return { ok: false };
+  const safeCfg = { ...store.state.cfg };
+  delete safeCfg.groqKey;
+  delete safeCfg.groqKeyEnc;
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    cfg: safeCfg,
+    dict: store.state.dict || [],
+    snips: store.state.snips || [],
+    customModes: store.state.customModes || []
+  };
+  await fs.promises.writeFile(filePath, JSON.stringify(payload, null, 2), 'utf8');
+  return { ok: true, filePath };
+});
+
+ipcMain.handle('backup:import', async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWin, {
+    properties: ['openFile'],
+    filters: [{ name: 'JSON Backup', extensions: ['json'] }]
+  });
+  if (canceled || !filePaths || !filePaths[0]) return { ok: false };
+  const raw = await fs.promises.readFile(filePaths[0], 'utf8');
+  const parsed = JSON.parse(raw);
+  const partial = {};
+  if (parsed.cfg && typeof parsed.cfg === 'object') {
+    const safeCfg = { ...parsed.cfg };
+    delete safeCfg.groqKey;
+    delete safeCfg.groqKeyEnc;
+    partial.cfg = safeCfg;
+  }
+  if (Array.isArray(parsed.dict)) partial.dict = parsed.dict;
+  if (Array.isArray(parsed.snips)) partial.snips = parsed.snips;
+  if (Array.isArray(parsed.customModes)) partial.customModes = parsed.customModes;
+  const nextState = store.save(partial);
+  return { ok: true, state: nextState };
+});
+
 function sendUpdaterStatus(payload) {
   if (mainWin && !mainWin.isDestroyed()) {
     mainWin.webContents.send('updater:status', payload);
@@ -715,14 +789,21 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
   const nextUse = [...(state.use || []), { t: Date.now(), s: Math.max(1, Math.round(durationSec || 1)) }];
   const nextState = store.save({ hist: nextHist, use: nextUse });
 
-  // 4. Copy / Auto-Paste
+  // 4. Copy / Auto-Paste (+ optional Restore Previous Clipboard)
   const tPaste = Date.now();
   let pasteResult = { pasted: false, method: 'none' };
   if (finalText) {
     if (cfg.autoPaste) {
+      const shouldRestore = cfg.restoreClipboard !== false;
+      const prevClip = shouldRestore ? await readClipboard() : '';
       pasteResult = await pasteTextAtCursor(finalText, appCtx);
       if (pressEnter && pasteResult.pasted) {
         await pressEnterKey();
+      }
+      if (shouldRestore && pasteResult.pasted && prevClip && prevClip !== finalText) {
+        setTimeout(() => {
+          writeClipboard(prevClip).catch(() => {});
+        }, 180);
       }
     } else {
       await writeClipboard(finalText);

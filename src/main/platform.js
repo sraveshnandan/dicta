@@ -368,8 +368,25 @@ async function getPrimarySelection() {
   return '';
 }
 
+async function readClipboard() {
+  try {
+    if (process.platform === 'linux' && process.env.WAYLAND_DISPLAY && await hasCmd('wl-paste')) {
+      const { stdout } = await execFileAsync('wl-paste', ['--no-newline'], { timeout: 600 });
+      if (stdout) return stdout;
+    }
+  } catch {
+    // Fallback to Electron clipboard
+  }
+  try {
+    return clipboard.readText() || '';
+  } catch {
+    return '';
+  }
+}
+
 module.exports = {
   writeClipboard,
+  readClipboard,
   pasteTextAtCursor,
   pressEnterKey,
   grabSelectedText,
