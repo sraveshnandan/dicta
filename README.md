@@ -12,7 +12,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.2.0-ff5a3d?style=flat-square" alt="Release v1.2.0" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
+    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.3.0-ff5a3d?style=flat-square" alt="Release v1.3.0" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
   </p>
 
   <p>
@@ -61,9 +61,9 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 
 | Platform | Installer / Package | Notes |
 | :--- | :--- | :--- |
-| **Linux (x64)** | `Dicta-1.2.0.AppImage` · `dicta_1.2.0_amd64.deb` | Wayland (**Hyprland** / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
-| **Windows (x64)** | `Dicta.Setup.1.2.0.exe` | One-click NSIS installer with global hotkey &amp; `SendInput` paste |
-| **macOS (Apple Silicon)** | `Dicta-1.2.0-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
+| **Linux (x64)** | `Dicta-1.3.0.AppImage` · `dicta_1.3.0_amd64.deb` | Wayland (**Hyprland** / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
+| **Windows (x64)** | `Dicta.Setup.1.3.0.exe` | One-click NSIS installer with global hotkey &amp; `SendInput` paste |
+| **macOS (Apple Silicon)** | `Dicta-1.3.0-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
 
 ---
 
@@ -76,7 +76,9 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 - **📝 AI Meeting Notetaker:** Turn raw voice notes into structured **Summary**, **Key Decisions**, and **Action Items** with one click.
 - **🎙️ Always-Warm Mic, Whisper Mode &amp; Bluetooth Guard:** Keep your mic primed on standby for `0 ms` capture start, boost quiet speech (`3×` gain + compressor), and get automatic Bluetooth headset lag tips.
 - **🎯 Active-App Tone Matching:** Automatically detects your focused window on Linux, Windows, and macOS and adapts formatting for IDEs/terminals (`code`), email clients (`email`), chat (`casual`), or notes (`concise`).
-- **🔍 History &amp; Word-Level Diff Inspector:** Every dictation is saved locally with `Cleaned | Raw | Changes` diff highlighting, `"Why this result"` reasoning, and JSON/TXT export.
+- **🔍 History Diff Inspector &amp; One-Click Re-run:** Every dictation is saved locally with `Cleaned | Raw | Changes` diff highlighting, `"Why this result"` reasoning, one-click **"Re-run as…"** mode switching, and JSON/TXT export.
+- **📋 Clipboard Restore &amp; Silence Auto-Stop:** Automatically restores your previous clipboard after auto-pasting, and supports hands-free **Auto-Stop on Silence** (`1.8s` VAD).
+- **💾 Portable Backups:** Export and import your Dictionary, Snippets, Custom Modes, and Settings as JSON (API key excluded).
 - **📖 Personal Dictionary &amp; Whisper Prompt Biasing:** Pin custom names, technical terms, and up to 3 languages directly into Whisper's prompt hints so jargon is spelled right on the first try.
 - **🔒 Private by Default (BYOK):** No account, no subscription, and no Dicta proxy server. Your audio goes straight from your machine to Groq using your own free API key (`28,800s / 8 hours` per day free tier).
 

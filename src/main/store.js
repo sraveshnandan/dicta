@@ -25,6 +25,8 @@ const DEFAULT_STATE = {
     shortcuts: { ...DEFAULT_SHORTCUTS },
     micId: 'default',
     autoPaste: true,
+    restoreClipboard: true,
+    autoStopSilence: false,
     aiClean: true,
     notify: true,
     showPill: true,
