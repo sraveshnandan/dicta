@@ -17,6 +17,9 @@ contextBridge.exposeInMainWorld('voxa', {
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   processDictation: (payload) => ipcRenderer.invoke('dictation:process', payload),
   summarizeNote: (text) => ipcRenderer.invoke('notes:summarize', text),
+  checkForUpdates: () => ipcRenderer.invoke('updater:check'),
+  downloadUpdate: () => ipcRenderer.invoke('updater:download'),
+  installUpdate: () => ipcRenderer.invoke('updater:install'),
   onNavView: (cb) => {
     const handler = (_, view) => cb(view);
     ipcRenderer.on('nav:view', handler);
@@ -26,6 +29,21 @@ contextBridge.exposeInMainWorld('voxa', {
     const handler = () => cb();
     ipcRenderer.on('recording:toggle', handler);
     return () => ipcRenderer.removeListener('recording:toggle', handler);
+  },
+  onStartRecording: (cb) => {
+    const handler = () => cb();
+    ipcRenderer.on('recording:start', handler);
+    return () => ipcRenderer.removeListener('recording:start', handler);
+  },
+  onStopRecording: (cb) => {
+    const handler = () => cb();
+    ipcRenderer.on('recording:stop', handler);
+    return () => ipcRenderer.removeListener('recording:stop', handler);
+  },
+  onUpdaterStatus: (cb) => {
+    const handler = (_, payload) => cb(payload);
+    ipcRenderer.on('updater:status', handler);
+    return () => ipcRenderer.removeListener('updater:status', handler);
   },
   onStateUpdated: (cb) => {
     const handler = (_, state) => cb(state);

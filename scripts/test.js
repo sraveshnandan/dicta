@@ -75,7 +75,9 @@ test('HTML & CSS files exist and contain required element IDs', () => {
   const requiredIds = [
     'nav', 'talkBtn', 'wave', 'recentList', 'histList', 'histDetail',
     'notesList', 'dictList', 'snipList', 'actionsList', 'langGrid', 'wizardBackdrop',
-    'contextAwareChk', 'translateEnChk', 'noteSummarizeBtn', 'customModeList', 'btMicTip'
+    'contextAwareChk', 'translateEnChk', 'noteSummarizeBtn', 'customModeList', 'btMicTip',
+    'holdToTalkChk', 'offlineFallbackChk', 'whisperCliPathInput', 'whisperModelPathInput',
+    'checkUpdateBtn', 'updateStatusTxt'
   ];
   for (const id of requiredIds) {
     assert.ok(html.includes(`id="${id}"`), `Missing id="${id}" in index.html`);
@@ -126,5 +128,32 @@ test('groq.js supports screen context prompt building, translation, and note sum
   await assert.rejects(
     () => groq.summarizeNote({ text: 'hello', apiKey: '' }),
     /Missing Groq API key/
+  );
+});
+
+test('splitWavIntoChunks splits large RIFF WAV into valid WAV chunks and offline.js validates model path', async () => {
+  const { splitWavIntoChunks } = require(path.join(rootDir, 'src/main/groq.js'));
+  const { transcribeOffline } = require(path.join(rootDir, 'src/main/offline.js'));
+
+  const pcmBytes = 1000;
+  const wav = Buffer.alloc(44 + pcmBytes);
+  wav.write('RIFF', 0, 'ascii');
+  wav.writeUInt32LE(36 + pcmBytes, 4);
+  wav.write('WAVE', 8, 'ascii');
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt32LE(pcmBytes, 40);
+
+  const chunks = splitWavIntoChunks(wav, 44 + 400);
+  assert.equal(chunks.length, 3);
+  for (const ch of chunks) {
+    assert.equal(ch.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(ch.toString('ascii', 8, 12), 'WAVE');
+  }
+  const totalPcm = chunks.reduce((s, c) => s + (c.length - 44), 0);
+  assert.equal(totalPcm, pcmBytes);
+
+  await assert.rejects(
+    () => transcribeOffline({ wavBuffer: wav, whisperModelPath: '/nonexistent/model.bin' }),
+    /no valid whisper\.cpp GGML model/i
   );
 });

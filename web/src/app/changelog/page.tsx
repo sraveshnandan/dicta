@@ -14,7 +14,24 @@ export default function ChangelogPage() {
 
         <div className="doc-card" style={{ marginTop: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-            <span className="hero-pill-badge">v1.1.0 — LATEST</span>
+            <span className="hero-pill-badge">v1.2.0 — LATEST</span>
+            <span className="eyebrow">2026-12-22</span>
+          </div>
+          <h3>Auto-Updater, Hold-to-Talk, Long-Form Chunking &amp; Offline Fallback</h3>
+          <p style={{ marginBottom: '12px' }}>
+            Seamless in-app updates, push-to-talk on Wayland, multi-chunk meeting transcription, and opt-in local fallback.
+          </p>
+          <ul>
+            <li><strong>In-App Auto-Updater:</strong> Check, download, and install GitHub Releases directly from Settings via <code>electron-updater</code>.</li>
+            <li><strong>Hold-to-Talk (Hyprland / Wayland):</strong> Hold your dictate key to record and release to paste immediately via Hyprland <code>bind</code> + <code>bindr</code>.</li>
+            <li><strong>Long-Form Meeting Chunking:</strong> Automatically splits &gt;20 MB WAV recordings into valid RIFF chunks and stitches transcripts before summarization.</li>
+            <li><strong>Opt-In Offline Fallback:</strong> Configure a local <code>whisper.cpp</code> CLI binary and GGML model in Settings for offline transcription.</li>
+          </ul>
+        </div>
+
+        <div className="doc-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+            <span className="hero-pill-badge">v1.1.0</span>
             <span className="eyebrow">2026-12-22</span>
           </div>
           <h3>Screen Context, 1-Click Translation, Custom Modes &amp; AI Notetaker</h3>

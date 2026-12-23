@@ -450,16 +450,34 @@
               </div>
               <label class="switch"><input id="notifyChk" type="checkbox" /><span class="slider"></span></label>
             </div>
+            <div class="toggle-row">
+              <div>
+                <strong>Offline Fallback (whisper.cpp)</strong>
+                <div class="subtitle" style="margin:0;">Automatically use a local whisper.cpp binary &amp; GGML model when offline</div>
+              </div>
+              <label class="switch"><input id="offlineFallbackChk" type="checkbox" /><span class="slider"></span></label>
+            </div>
+            <div class="field" style="margin-top:10px;">
+              <label for="whisperCliPathInput">whisper.cpp CLI Binary</label>
+              <input id="whisperCliPathInput" type="text" placeholder="whisper-cli" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="whisperModelPathInput">Local GGML Model Path (.bin)</label>
+              <input id="whisperModelPathInput" type="text" placeholder="/path/to/ggml-tiny.en.bin" />
+            </div>
           </div>
 
           <div class="card">
             <div class="card-header">
-              <span class="card-title">System Readiness &amp; Diagnostics</span>
-              <div style="display:flex;gap:8px;">
+              <span class="card-title">System Readiness, Updates &amp; Diagnostics</span>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button id="checkUpdateBtn" type="button" class="btn">Check Updates</button>
+                <button id="updateActionBtn" type="button" class="btn primary hidden">Download Update</button>
                 <button id="testPillBtn" type="button" class="btn">Test Bar</button>
                 <button id="openDataDirBtn" type="button" class="btn">Open Data Folder</button>
               </div>
             </div>
+            <div id="updateStatusTxt" class="subtitle" style="margin:0 0 8px;"></div>
             <div id="sysCaps" class="subtitle" style="margin:0 0 12px;">Checking system capabilities…</div>
             <div id="diagLog" class="log-box">Ready.</div>
           </div>
@@ -468,6 +486,13 @@
         <!-- Tab: Shortcuts (03 / 06) -->
         <div id="stab-shortcuts" style="display:none;">
           <div class="card">
+            <div class="toggle-row" style="margin-bottom:12px;">
+              <div>
+                <strong>Hold-to-Talk (Hyprland / Wayland)</strong>
+                <div class="subtitle" style="margin:0;">Hold your dictate shortcut to speak and release to paste immediately</div>
+              </div>
+              <label class="switch"><input id="holdToTalkChk" type="checkbox" /><span class="slider"></span></label>
+            </div>
             <div class="eyebrow" style="margin-bottom:10px;">Actions</div>
             <div id="actionsList"></div>
           </div>

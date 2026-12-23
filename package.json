@@ -1,7 +1,7 @@
 {
   "name": "dicta",
   "productName": "Dicta",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Lightweight cross-platform voice dictation & AI cleanup powered by Groq.",
   "main": "src/main/main.js",
   "homepage": "https://github.com/sraveshnandan/dicta",
@@ -30,6 +30,13 @@
     "directories": {
       "output": "dist"
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "sraveshnandan",
+        "repo": "dicta"
+      }
+    ],
     "linux": {
       "target": [
         "AppImage",
@@ -58,5 +65,8 @@
   "devDependencies": {
     "electron": "^33.2.1",
     "electron-builder": "^25.1.8"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }
