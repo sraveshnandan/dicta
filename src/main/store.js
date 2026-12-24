@@ -34,6 +34,8 @@ const DEFAULT_STATE = {
     whisperMode: false,
     autoTone: true,
     contextAware: true,
+    voiceEditSelected: true,
+    incognitoMode: false,
     translateToEnglish: false,
     holdToTalk: false,
     offlineFallback: false,

@@ -4,6 +4,13 @@ const crypto = require('crypto');
 const GROQ_HOST = 'api.groq.com';
 const GROQ_PREFIX = '/openai/v1';
 
+// Persistent TLS keep-alive agent eliminates repeated handshake latency (~150-300ms per call)
+const keepAliveAgent = new https.Agent({
+  keepAlive: true,
+  maxSockets: 4,
+  keepAliveMsecs: 30000
+});
+
 const MODE_PROMPTS = {
   clean: 'Clean up this voice dictation: fix punctuation, capitalization, and grammar; remove filler words (um, uh, like, you know); resolve self-corrections/backtracking (e.g. "2, actually 3" -> "3"); format spoken lists cleanly. Preserve the speaker\'s exact meaning and tone. Return ONLY the final text, with no quotes or commentary.',
   raw: '',
@@ -43,7 +50,8 @@ function httpsRequestOnce({ method, path, headers, body, timeoutMs = 15000 }) {
         path: `${GROQ_PREFIX}${path}`,
         method,
         headers,
-        timeout: timeoutMs
+        timeout: timeoutMs,
+        agent: keepAliveAgent
       },
       (res) => {
         const chunks = [];
@@ -455,6 +463,12 @@ async function transcribeLongAudio({ wavBuffer, filename, mimeType, apiKey, lang
   return results.join(' ').trim();
 }
 
+function isVoiceEditInstruction(transcript) {
+  const s = (transcript || '').trim();
+  if (!s || s.split(/\s+/).length > 24) return false;
+  return /^(?:please\s+)?(?:make\s+(?:this|it)|rewrite|rephrase|paraphrase|summarize|summarise|shorten|condense|expand|fix\s+(?:the\s+)?(?:grammar|spelling|typos?|tone)|correct\s+(?:the\s+)?(?:grammar|spelling)|translate\s+(?:this|it)?\s*(?:to|into)|convert\s+(?:this|it)?\s*(?:to|into)|turn\s+(?:this|it)\s+into|format\s+(?:this|it)?\s*(?:as|into)|polish\s+(?:this|it)|clean\s+this\s+up)\b/i.test(s);
+}
+
 module.exports = {
   transcribeAudio,
   translateAudioToEnglish,
@@ -462,6 +476,7 @@ module.exports = {
   splitWavIntoChunks,
   runCleanupLLM,
   buildCleanupSystemPrompt,
+  isVoiceEditInstruction,
   summarizeNote,
   verifyApiKey,
   prewarmGroqConnection,

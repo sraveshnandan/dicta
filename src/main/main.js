@@ -20,6 +20,7 @@ const {
   translateAudioToEnglish,
   transcribeLongAudio,
   runCleanupLLM,
+  isVoiceEditInstruction,
   summarizeNote,
   verifyApiKey,
   prewarmGroqConnection
@@ -217,14 +218,14 @@ function createMainWindow() {
 function createPillWindow() {
   const display = screen.getPrimaryDisplay();
   const { x, y, width, height } = display.workArea;
-  const pillW = 300;
-  const pillH = 54;
+  const pillW = 440;
+  const pillH = 120;
 
   pillWin = new BrowserWindow({
     width: pillW,
     height: pillH,
     x: Math.round(x + (width - pillW) / 2),
-    y: Math.round(y + height - pillH - 20),
+    y: Math.round(y + height - pillH - 16),
     frame: false,
     transparent: true,
     alwaysOnTop: true,
@@ -359,6 +360,7 @@ function restoreTokens(text) {
 app.on('second-instance', showMainWindow);
 
 app.whenReady().then(async () => {
+  prewarmGroqConnection();
   await startTriggerServer();
   const initialState = store.load();
   createMainWindow();
@@ -465,19 +467,68 @@ ipcMain.handle('dictation:practice', async (_, { rawText, mode }) => {
   return { ok: true, rawText, cleaned };
 });
 
-ipcMain.handle('pill:state', (_, payload) => {
+let activePillSelection = '';
+let pillSelectionPromise = null;
+
+async function detectSelectionText() {
+  try {
+    const primary = await getPrimarySelection();
+    if (primary && primary.trim()) return primary.trim().slice(0, 400);
+  } catch {}
+  try {
+    if (store.state.cfg.autoPaste !== false) {
+      await new Promise((r) => setTimeout(r, 150));
+      const grabbed = await grabSelectedText();
+      if (grabbed && grabbed.trim()) return grabbed.trim().slice(0, 400);
+    }
+  } catch {}
+  return '';
+}
+
+ipcMain.handle('pill:state', async (_, payload) => {
   if (!pillWin || pillWin.isDestroyed()) return;
   if (!store.state.cfg.showPill || !payload.visible) {
+    activePillSelection = '';
+    pillSelectionPromise = null;
     pillWin.hide();
     return;
   }
+
+  if (payload.status === 'listening' && !pillSelectionPromise) {
+    if (store.state.cfg.contextAware !== false || store.state.cfg.voiceEditSelected !== false) {
+      pillSelectionPromise = detectSelectionText()
+        .then((sel) => {
+          activePillSelection = sel ? sel.replace(/\s+/g, ' ').slice(0, 140) : '';
+          if (pillWin && !pillWin.isDestroyed() && pillWin.isVisible() && activePillSelection) {
+            pillWin.webContents.send('pill:update', {
+              ...payload,
+              selectionPreview: activePillSelection
+            });
+          }
+          return activePillSelection;
+        })
+        .catch(() => {
+          activePillSelection = '';
+          return '';
+        });
+    } else {
+      pillSelectionPromise = Promise.resolve('');
+    }
+  } else if (payload.status === 'delivered' || payload.status === 'error') {
+    activePillSelection = '';
+    pillSelectionPromise = null;
+  }
+
   if (!pillWin.isVisible()) {
     const display = screen.getPrimaryDisplay();
     const { x, y, width, height } = display.workArea;
-    pillWin.setPosition(Math.round(x + (width - 300) / 2), Math.round(y + height - 54 - 20));
+    pillWin.setPosition(Math.round(x + (width - 440) / 2), Math.round(y + height - 120 - 16));
     pillWin.showInactive();
   }
-  pillWin.webContents.send('pill:update', payload);
+  pillWin.webContents.send('pill:update', {
+    ...payload,
+    selectionPreview: payload.status === 'listening' ? activePillSelection : ''
+  });
 });
 
 ipcMain.handle('clipboard:write', async (_, text) => {
@@ -515,6 +566,50 @@ ipcMain.handle('shell:openExternal', async (_, url) => {
 ipcMain.handle('notes:summarize', async (_, text) => {
   const summary = await summarizeNote({ text, apiKey: store.getApiKey() });
   return { ok: true, summary };
+});
+
+ipcMain.handle('notes:transcribeFile', async (_, payload = {}) => {
+  const state = store.state;
+  const apiKey = store.getApiKey();
+  const cfg = state.cfg || {};
+  let buf = null;
+  let filename = payload.filename || 'audio.wav';
+  let mimeType = payload.mimeType || 'audio/wav';
+
+  if (payload.pickDialog) {
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWin, {
+      properties: ['openFile'],
+      filters: [{ name: 'Audio / Media', extensions: ['wav', 'mp3', 'm4a', 'webm', 'ogg', 'flac', 'mp4'] }]
+    });
+    if (canceled || !filePaths || !filePaths[0]) return { ok: false, canceled: true };
+    const picked = filePaths[0];
+    filename = path.basename(picked);
+    const ext = path.extname(picked).toLowerCase();
+    const mimeMap = { '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.webm': 'audio/webm', '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.mp4': 'video/mp4' };
+    mimeType = mimeMap[ext] || 'audio/wav';
+    buf = await fs.promises.readFile(picked);
+  } else if (payload.bytes) {
+    buf = Buffer.from(payload.bytes);
+  } else {
+    throw new Error('No audio file provided.');
+  }
+
+  const pinned = Array.isArray(cfg.pinnedLangs) ? cfg.pinnedLangs : ['en'];
+  const effectiveLang = cfg.lang && cfg.lang.trim() ? cfg.lang.trim() : (pinned.length === 1 ? pinned[0] : '');
+  const dictTerms = (state.dict || []).map((d) => (d.to || '').trim()).filter(Boolean);
+  const text = await transcribeLongAudio({
+    wavBuffer: buf,
+    filename,
+    mimeType,
+    apiKey,
+    language: effectiveLang,
+    promptHint: dictTerms.join(', ').slice(0, 400),
+    translateToEnglish: Boolean(cfg.translateToEnglish)
+  });
+
+  const nextUse = [...(state.use || []), { t: Date.now(), s: Math.max(1, Math.round(buf.length / 32000)) }];
+  const nextState = store.save({ use: nextUse });
+  return { ok: true, filename, text, state: nextState };
 });
 
 ipcMain.handle('history:reprocess', async (_, { id, mode }) => {
@@ -701,7 +796,8 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
     }
   }
   const whisperMs = Date.now() - t0;
-  const [appCtx, surroundingText] = await Promise.all([activeAppPromise, surroundingPromise]);
+  const [appCtx, primarySel] = await Promise.all([activeAppPromise, surroundingPromise]);
+  const surroundingText = (primarySel && primarySel.trim()) ? primarySel : activePillSelection;
   const appHay = `${appCtx.appName || ''} ${appCtx.title || ''}`.toLowerCase();
   const matchedCustom = (state.customModes || []).find((m) => {
     if (cfg.activeCustomModeId && m.id === cfg.activeCustomModeId && cfg.mode === 'custom') return true;
@@ -724,6 +820,7 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
 
   let finalText = '';
   let isCommand = false;
+  let isVoiceEdit = false;
   let pressEnter = false;
   let cleanupWarning = null;
   const tLlm = Date.now();
@@ -742,6 +839,19 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
     } catch (err) {
       cleanupWarning = err.message;
       finalText = instruction;
+    }
+  } else if (cfg.voiceEditSelected !== false && surroundingText && surroundingText.trim() && isVoiceEditInstruction(rawTranscript)) {
+    isVoiceEdit = true;
+    try {
+      finalText = await runCleanupLLM({
+        text: rawTranscript.trim(),
+        apiKey,
+        selectedText: surroundingText.trim(),
+        isCommand: true
+      });
+    } catch (err) {
+      cleanupWarning = err.message;
+      finalText = rawTranscript.trim();
     }
   } else {
     const cmd = extractVoiceCommands(rawTranscript);
@@ -778,22 +888,26 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
   }
   const llmMs = Date.now() - tLlm;
 
-  // 3. Save history + 24h Groq usage
+  // 3. Save history (skipped in Incognito Mode) + 24h Groq usage
   const words = finalText.split(/\s+/).filter(Boolean).length;
   const entry = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     ts: Date.now(),
-    mode: isCommand ? 'command' : inferredMode,
+    mode: isCommand ? 'command' : (isVoiceEdit ? 'voice-edit' : inferredMode),
     appName: appCtx.appName || '',
     raw: rawTranscript,
     text: finalText,
     durationSec: Number(durationSec || 0),
-    words
+    words,
+    incognito: Boolean(cfg.incognitoMode)
   };
 
-  const nextHist = [entry, ...(state.hist || [])].slice(0, 500);
   const nextUse = [...(state.use || []), { t: Date.now(), s: Math.max(1, Math.round(durationSec || 1)) }];
-  const nextState = store.save({ hist: nextHist, use: nextUse });
+  const savePatch = { use: nextUse };
+  if (!cfg.incognitoMode) {
+    savePatch.hist = [entry, ...(state.hist || [])].slice(0, 500);
+  }
+  const nextState = store.save(savePatch);
 
   // 4. Copy / Auto-Paste (+ optional Restore Previous Clipboard)
   const tPaste = Date.now();

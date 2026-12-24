@@ -78,7 +78,8 @@ test('HTML & CSS files exist and contain required element IDs', () => {
     'contextAwareChk', 'translateEnChk', 'noteSummarizeBtn', 'customModeList', 'btMicTip',
     'holdToTalkChk', 'offlineFallbackChk', 'whisperCliPathInput', 'whisperModelPathInput',
     'checkUpdateBtn', 'updateStatusTxt', 'restoreClipboardChk', 'autoStopSilenceChk',
-    'exportBackupBtn', 'importBackupBtn', 'noteStats'
+    'exportBackupBtn', 'importBackupBtn', 'noteStats', 'noteAudioDrop', 'voiceEditChk',
+    'incognitoChk', 'incognitoBadge', 'cmdPaletteBtn'
   ];
   for (const id of requiredIds) {
     assert.ok(html.includes(`id="${id}"`), `Missing id="${id}" in index.html`);
@@ -110,6 +111,10 @@ test('groq.js supports screen context prompt building, translation, and note sum
   assert.equal(typeof groq.translateAudioToEnglish, 'function');
   assert.equal(typeof groq.summarizeNote, 'function');
   assert.equal(typeof groq.buildCleanupSystemPrompt, 'function');
+  assert.equal(typeof groq.isVoiceEditInstruction, 'function');
+  assert.equal(groq.isVoiceEditInstruction('make this shorter and clearer'), true);
+  assert.equal(groq.isVoiceEditInstruction('fix the grammar'), true);
+  assert.equal(groq.isVoiceEditInstruction('let us meet tomorrow at 8 pm'), false);
 
   const prompt = groq.buildCleanupSystemPrompt({
     mode: 'code',

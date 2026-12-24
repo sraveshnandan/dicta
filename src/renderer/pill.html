@@ -18,10 +18,41 @@
     }
     .bar-wrap {
       display: flex;
-      justify-content: center;
+      flex-direction: column;
+      justify-content: flex-end;
       align-items: center;
       width: 100%;
       height: 100%;
+      gap: 6px;
+      padding: 4px;
+    }
+    .pill-context {
+      width: 100%;
+      max-width: 408px;
+      border-radius: 12px;
+      background: rgba(24, 24, 23, 0.96);
+      border: 1px solid #2e2e2c;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+      padding: 7px 12px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .pill-context.visible { display: flex; }
+    .pill-context-lbl {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #e85535;
+    }
+    .pill-context-txt {
+      font-size: 11.5px;
+      color: #e5e5e0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .pill {
       height: 42px;
@@ -107,6 +138,10 @@
 </head>
 <body>
   <div class="bar-wrap">
+    <div id="pillContext" class="pill-context">
+      <span class="pill-context-lbl">Highlight &amp; Speak · Context</span>
+      <span class="pill-context-txt" id="pillContextTxt"></span>
+    </div>
     <div id="pill" class="pill listening">
       <div class="icon-circle" id="iconCircle">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
@@ -146,7 +181,17 @@
       return `${mm}:${ss}`;
     }
 
-    window.voxa.onPillUpdate(({ status, level, elapsedSec, text, meta }) => {
+    window.voxa.onPillUpdate(({ status, level, elapsedSec, text, meta, selectionPreview }) => {
+      const ctxBox = document.getElementById('pillContext');
+      const ctxTxt = document.getElementById('pillContextTxt');
+      if (ctxBox && ctxTxt) {
+        if (selectionPreview && status === 'listening') {
+          ctxTxt.textContent = `"${selectionPreview}"`;
+          ctxBox.classList.add('visible');
+        } else {
+          ctxBox.classList.remove('visible');
+        }
+      }
       pill.className = 'pill';
       if (status === 'processing' || status === 'transcribing') {
         pill.classList.add('text-mode');

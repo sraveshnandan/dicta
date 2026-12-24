@@ -172,6 +172,7 @@ async function pressEnterKey() {
 async function grabSelectedText() {
   const prev = clipboard.readText();
   try {
+    clipboard.writeText('');
     if (process.platform === 'linux') {
       if (process.env.WAYLAND_DISPLAY && await hasCmd('wtype')) {
         await execFileAsync('wtype', ['-M', 'ctrl', '-k', 'c', '-m', 'ctrl'], { timeout: 2000 });
@@ -189,11 +190,17 @@ async function grabSelectedText() {
     } else if (process.platform === 'darwin') {
       await execFileAsync('osascript', ['-e', 'tell application "System Events" to keystroke "c" using command down'], { timeout: 2000 });
     }
-    await new Promise(r => setTimeout(r, 120));
+    await new Promise(r => setTimeout(r, 110));
     const next = clipboard.readText();
-    return next && next !== prev ? next : '';
+    return (next || '').trim().slice(0, 400);
   } catch {
     return '';
+  } finally {
+    if (prev) {
+      setTimeout(() => {
+        try { clipboard.writeText(prev); } catch {}
+      }, 60);
+    }
   }
 }
 

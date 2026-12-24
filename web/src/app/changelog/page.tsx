@@ -22,7 +22,9 @@ export default function ChangelogPage() {
             Complete desktop UI polish with Pikaicons, Command Palette, responsive split-screen/mobile layouts, and hands-free dictation upgrades.
           </p>
           <ul>
-            <li><strong>Redesigned Desktop Hub &amp; Pikaicons:</strong> Unified topbar, macOS vibrancy sidebar, original Dicta logo across collapsed/expanded states, and 38 locally bundled Pikaicons across all views &amp; the floating capsule pill.</li>
+            <li><strong>Redesigned Desktop Hub &amp; Pikaicons:</strong> Unified topbar, macOS vibrancy sidebar, original Dicta logo across collapsed/expanded states, categorized Settings tabs (<strong>General &amp; API</strong>, <strong>AI &amp; Behavior</strong>, <strong>Shortcuts</strong>, <strong>Languages</strong>), and 38 locally bundled Pikaicons across all views &amp; the floating capsule pill.</li>
+            <li><strong>Highlight &amp; Speak + Expandable Context Pill:</strong> Highlight text in any app and speak edit instructions (e.g. <em>&quot;make this shorter&quot;</em>, <em>&quot;fix grammar&quot;</em>) while the floating pill expands to preview your selected text.</li>
+            <li><strong>Audio File Transcription, Learn Word &amp; Incognito Mode:</strong> Drag-and-drop <code>.mp3/.wav/.m4a/.webm</code> transcription in Notes, 1-click <em>Learn Word</em> from History diffs, persistent HTTP keep-alive for lower Groq latency, and Incognito Mode to skip saving local history.</li>
             <li><strong>⌘K / Ctrl+K Command Palette &amp; Responsive Layout:</strong> Keyboard-driven quick navigation, Light/Dark quick toggle, auto-collapsing icon rail (<code>641px–820px</code>), and slide-over mobile drawer (<code>≤640px</code>).</li>
             <li><strong>Restore Previous Clipboard:</strong> Snapshots your clipboard before auto-pasting and restores it right after paste completes.</li>
             <li><strong>Auto-Stop on Silence (VAD):</strong> Hands-free recording automatically stops and pastes after 1.8s of trailing silence once speech is detected.</li>

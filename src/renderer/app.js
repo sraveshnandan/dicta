@@ -805,6 +805,13 @@ function renderHistoryDetail(item) {
       </div>
       <button id="detDelBtn" class="btn danger">Delete</button>
     </div>
+
+    <div id="detLearnBar" class="learn-word-bar hidden">
+      <input id="detLearnFrom" type="text" placeholder="Spoken / misheard" />
+      <span style="color:var(--mute);">→</span>
+      <input id="detLearnTo" type="text" placeholder="Correct spelling" />
+      <button id="detLearnSaveBtn" class="btn primary" type="button">Save to Dictionary</button>
+    </div>
   `;
 
   box.querySelectorAll('#detailTabs .seg-btn').forEach((b) => {
@@ -821,8 +828,27 @@ function renderHistoryDetail(item) {
     setTimeout(() => ($('detCopyBtn').textContent = 'Copy'), 1200);
   };
   $('detAddWordBtn').onclick = () => {
-    $('dictTo').value = item.text.split(/\s+/)[0] || '';
-    switchView('dict');
+    const bar = $('detLearnBar');
+    if (!bar) return;
+    const rawWords = (item.raw || '').trim().split(/\s+/).filter(Boolean);
+    const cleanWords = (item.text || '').trim().split(/\s+/).filter(Boolean);
+    const diffIdx = rawWords.findIndex((w, i) => cleanWords[i] && w.toLowerCase() !== cleanWords[i].toLowerCase());
+    $('detLearnFrom').value = diffIdx >= 0 ? rawWords[diffIdx].replace(/[.,!?]+$/g, '') : (rawWords[0] || '');
+    $('detLearnTo').value = diffIdx >= 0 ? cleanWords[diffIdx].replace(/[.,!?]+$/g, '') : (cleanWords[0] || '');
+    bar.classList.toggle('hidden');
+  };
+  $('detLearnSaveBtn').onclick = async () => {
+    const from = $('detLearnFrom').value.trim();
+    const to = $('detLearnTo').value.trim();
+    if (!from || !to) return;
+    state = await window.voxa.saveState({ dict: [...(state.dict || []), { from, to }] });
+    $('detLearnSaveBtn').textContent = 'Saved ✓';
+    renderAll();
+    setTimeout(() => {
+      const bar = $('detLearnBar');
+      if (bar) bar.classList.add('hidden');
+      if ($('detLearnSaveBtn')) $('detLearnSaveBtn').textContent = 'Save to Dictionary';
+    }, 900);
   };
   $('detRerunSel').onchange = async (e) => {
     const targetMode = e.target.value;
@@ -1010,6 +1036,9 @@ function renderAll() {
   $('aiCleanChk').checked = cfg.aiClean !== false;
   $('autoToneChk').checked = cfg.autoTone !== false;
   if ($('contextAwareChk')) $('contextAwareChk').checked = cfg.contextAware !== false;
+  if ($('voiceEditChk')) $('voiceEditChk').checked = cfg.voiceEditSelected !== false;
+  if ($('incognitoChk')) $('incognitoChk').checked = Boolean(cfg.incognitoMode);
+  if ($('incognitoBadge')) $('incognitoBadge').classList.toggle('hidden', !cfg.incognitoMode);
   if ($('translateEnChk')) $('translateEnChk').checked = Boolean(cfg.translateToEnglish);
   $('whisperModeChk').checked = Boolean(cfg.whisperMode);
   $('warmMicChk').checked = Boolean(cfg.warmMic);
@@ -1393,6 +1422,84 @@ async function init() {
     }
   });
 
+  async function transcribeAudioFromFile(file) {
+    if (!file) return;
+    const dropTxt = $('noteAudioDropText');
+    const prevTxt = dropTxt ? dropTxt.innerHTML : '';
+    if (dropTxt) dropTxt.textContent = `Transcribing ${file.name} via Groq Whisper…`;
+    try {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const res = await window.voxa.transcribeAudioFile({
+        filename: file.name,
+        mimeType: file.type || 'audio/wav',
+        bytes: buf
+      });
+      if (res?.ok && res.text) {
+        if (!$('noteTitleInput').value.trim()) {
+          $('noteTitleInput').value = file.name.replace(/\.[^.]+$/, '');
+        }
+        const cur = $('noteBodyInput').value.trim();
+        $('noteBodyInput').value = cur ? `${cur}\n\n${res.text}` : res.text;
+        $('noteBodyInput').dispatchEvent(new Event('input'));
+        if (res.state) {
+          state = res.state;
+          renderAll();
+        }
+      }
+    } catch (err) {
+      showBanner(err.message || 'Could not transcribe audio file.', true);
+    } finally {
+      if (dropTxt) dropTxt.innerHTML = prevTxt;
+    }
+  }
+
+  if ($('noteAudioFileBtn')) {
+    $('noteAudioFileBtn').addEventListener('click', async () => {
+      const dropTxt = $('noteAudioDropText');
+      const prevTxt = dropTxt ? dropTxt.innerHTML : '';
+      if (dropTxt) dropTxt.textContent = 'Transcribing selected audio file via Groq Whisper…';
+      try {
+        const res = await window.voxa.transcribeAudioFile({ pickDialog: true });
+        if (res?.ok && res.text) {
+          if (!$('noteTitleInput').value.trim() && res.filename) {
+            $('noteTitleInput').value = res.filename.replace(/\.[^.]+$/, '');
+          }
+          const cur = $('noteBodyInput').value.trim();
+          $('noteBodyInput').value = cur ? `${cur}\n\n${res.text}` : res.text;
+          $('noteBodyInput').dispatchEvent(new Event('input'));
+          if (res.state) {
+            state = res.state;
+            renderAll();
+          }
+        }
+      } catch (err) {
+        showBanner(err.message || 'Could not transcribe audio file.', true);
+      } finally {
+        if (dropTxt) dropTxt.innerHTML = prevTxt;
+      }
+    });
+  }
+  if ($('noteAudioDrop') && $('noteAudioInput')) {
+    const dz = $('noteAudioDrop');
+    dz.addEventListener('click', () => $('noteAudioInput').click());
+    $('noteAudioInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) transcribeAudioFromFile(file);
+      e.target.value = '';
+    });
+    dz.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dz.classList.add('drag-over');
+    });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+    dz.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dz.classList.remove('drag-over');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) transcribeAudioFromFile(file);
+    });
+  }
+
   $('addCustomModeBtn').addEventListener('click', async () => {
     const name = $('customModeName').value.trim();
     const prompt = $('customModePrompt').value.trim();
@@ -1449,6 +1556,7 @@ async function init() {
     btn.classList.add('active');
     const tab = btn.dataset.stab;
     $('stab-general').style.display = tab === 'general' ? 'block' : 'none';
+    if ($('stab-behavior')) $('stab-behavior').style.display = tab === 'behavior' ? 'block' : 'none';
     $('stab-shortcuts').style.display = tab === 'shortcuts' ? 'block' : 'none';
     $('stab-languages').style.display = tab === 'languages' ? 'block' : 'none';
   });
@@ -1576,6 +1684,13 @@ async function init() {
   bindChk('aiCleanChk', 'aiClean');
   bindChk('autoToneChk', 'autoTone');
   if ($('contextAwareChk')) bindChk('contextAwareChk', 'contextAware');
+  if ($('voiceEditChk')) bindChk('voiceEditChk', 'voiceEditSelected');
+  if ($('incognitoChk')) {
+    $('incognitoChk').addEventListener('change', async (e) => {
+      state = await window.voxa.saveState({ cfg: { incognitoMode: e.target.checked } });
+      renderAll();
+    });
+  }
   if ($('translateEnChk')) {
     $('translateEnChk').addEventListener('change', async (e) => {
       state = await window.voxa.saveState({ cfg: { translateToEnglish: e.target.checked } });
@@ -1720,6 +1835,7 @@ function initCommandPalette() {
     { id: 'style', label: 'Go to Style & Modes', icon: 'pi-sparkle-ai-01', kbd: '', run: () => switchView('style') },
     { id: 'settings', label: 'Go to Settings', icon: 'pi-settings-01', kbd: '', run: () => switchView('settings') },
     { id: 'theme', label: 'Toggle Light / Dark Theme', icon: 'pi-sun', kbd: '', run: () => $('quickThemeBtn')?.click() },
+    { id: 'incognito', label: state?.cfg?.incognitoMode ? 'Disable Incognito Mode' : 'Enable Incognito Mode', icon: 'pi-eye-off', kbd: '', run: async () => { state = await window.voxa.saveState({ cfg: { incognitoMode: !state?.cfg?.incognitoMode } }); renderAll(); } },
     { id: 'wizard', label: 'Run Setup Wizard', icon: 'pi-sparkle-ai-01', kbd: '', run: () => openWizard() }
   ];
 

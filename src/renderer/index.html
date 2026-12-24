@@ -143,6 +143,7 @@
           <button id="quickThemeBtn" class="btn icon-only" type="button" title="Toggle Light / Dark theme" aria-label="Toggle theme">
             <svg class="pi-icon" id="quickThemeIcon"><use href="#pi-moon"></use></svg>
           </button>
+          <span id="incognitoBadge" class="status-pill warn hidden" title="Incognito Mode: Dictations are not saved to history">INCOGNITO</span>
           <span id="topStatusPill" class="status-pill"><span class="dot ok"></span> GROQ READY</span>
         </div>
       </header>
@@ -307,11 +308,21 @@
                 <svg class="pi-icon"><use href="#pi-mic-on"></use></svg>
                 Dictate Note
               </button>
+              <button id="noteAudioFileBtn" class="btn" type="button">
+                <svg class="pi-icon"><use href="#pi-upload-up"></use></svg>
+                Transcribe Audio
+              </button>
               <button id="newNoteBtn" class="btn">
                 <svg class="pi-icon"><use href="#pi-plus-default"></use></svg>
                 New Note
               </button>
             </div>
+          </div>
+
+          <div id="noteAudioDrop" class="drop-zone">
+            <svg class="pi-icon"><use href="#pi-upload-up"></use></svg>
+            <span id="noteAudioDropText">Drop an audio or video file here (<code>.mp3</code>, <code>.wav</code>, <code>.m4a</code>, <code>.webm</code>, <code>.ogg</code>) to transcribe into Notes</span>
+            <input id="noteAudioInput" type="file" accept="audio/*,video/mp4,video/webm,.mp3,.wav,.m4a,.webm,.ogg,.flac" class="hidden" />
           </div>
 
           <div class="card">
@@ -469,6 +480,7 @@
 
           <div class="segmented wrap" id="settingsTabs" style="margin-bottom:16px;">
             <button class="seg-btn active" data-stab="general">General &amp; API</button>
+            <button class="seg-btn" data-stab="behavior">AI &amp; Behavior</button>
             <button class="seg-btn" data-stab="shortcuts">Shortcuts</button>
             <button class="seg-btn" data-stab="languages">Languages</button>
           </div>
@@ -510,101 +522,6 @@
             </div>
 
             <div class="card">
-              <div class="toggle-row">
-                <div>
-                  <strong>AI Polish</strong>
-                  <div class="subtitle" style="margin:0;">Remove filler words &amp; apply style mode via your available Groq chat model</div>
-                </div>
-                <label class="switch"><input id="aiCleanChk" type="checkbox" /><span class="slider"></span></label>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <strong>Auto-Tone Matching</strong>
-                  <div class="subtitle" style="margin:0;">Automatically adapt style (Code, Email, Notes) based on your active app</div>
-                </div>
-                <label class="switch"><input id="autoToneChk" type="checkbox" /><span class="slider"></span></label>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <strong>Screen Context Awareness</strong>
-                  <div class="subtitle" style="margin:0;">Use highlighted screen text &amp; window title to spell symbols and names accurately</div>
-                </div>
-                <label class="switch"><input id="contextAwareChk" type="checkbox" /><span class="slider"></span></label>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <strong>Translate Speech to English</strong>
-                  <div class="subtitle" style="margin:0;">Speak in any supported language and paste polished English via Groq Whisper</div>
-                </div>
-                <label class="switch"><input id="translateEnChk" type="checkbox" /><span class="slider"></span></label>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <strong>Whisper Mode</strong>
-                  <div class="subtitle" style="margin:0;">Boost soft, quiet speech (3x gain + compressor) for shared spaces</div>
-                </div>
-                <label class="switch"><input id="whisperModeChk" type="checkbox" /><span class="slider"></span></label>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <strong>Always-Warm Mic</strong>
-                  <div class="subtitle" style="margin:0;">Keep microphone muted on standby for instant 0 ms recording start</div>
-                </div>
-                <label class="switch"><input id="warmMicChk" type="checkbox" /><span class="slider"></span></label>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <strong>Auto-Paste at Cursor</strong>
-                  <div class="subtitle" style="margin:0;">Copies to clipboard &amp; pastes automatically (requires wtype, ydotool, or xdotool on Linux)</div>
-                </div>
-                <label class="switch"><input id="autoPasteChk" type="checkbox" /><span class="slider"></span></label>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <strong>Restore Previous Clipboard</strong>
-                  <div class="subtitle" style="margin:0;">Restores whatever you had copied right after auto-pasting dictation</div>
-                </div>
-                <label class="switch"><input id="restoreClipboardChk" type="checkbox" /><span class="slider"></span></label>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <strong>Auto-Stop on Silence</strong>
-                  <div class="subtitle" style="margin:0;">Automatically stop recording &amp; paste after 1.8s of silence once you finish speaking</div>
-                </div>
-                <label class="switch"><input id="autoStopSilenceChk" type="checkbox" /><span class="slider"></span></label>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <strong>Floating Bar Overlay</strong>
-                  <div class="subtitle" style="margin:0;">Show graphite capsule bar while dictating</div>
-                </div>
-                <label class="switch"><input id="showPillChk" type="checkbox" /><span class="slider"></span></label>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <strong>Desktop Notifications</strong>
-                  <div class="subtitle" style="margin:0;">Show brief notification when dictation completes</div>
-                </div>
-                <label class="switch"><input id="notifyChk" type="checkbox" /><span class="slider"></span></label>
-              </div>
-              <div class="toggle-row">
-                <div>
-                  <strong>Offline Fallback (whisper.cpp)</strong>
-                  <div class="subtitle" style="margin:0;">Automatically use a local whisper.cpp binary &amp; GGML model when offline</div>
-                </div>
-                <label class="switch"><input id="offlineFallbackChk" type="checkbox" /><span class="slider"></span></label>
-              </div>
-              <div class="field" style="margin-top:12px;">
-                <label for="whisperCliPathInput">whisper.cpp CLI Binary</label>
-                <input id="whisperCliPathInput" type="text" placeholder="whisper-cli" />
-              </div>
-              <div class="field" style="margin-bottom:0;">
-                <label for="whisperModelPathInput">Local GGML Model Path (.bin)</label>
-                <input id="whisperModelPathInput" type="text" placeholder="/path/to/ggml-tiny.en.bin" />
-              </div>
-            </div>
-
-            <div class="card">
               <div class="card-header wrap">
                 <span class="card-title">System Readiness, Updates &amp; Diagnostics</span>
                 <div class="head-actions">
@@ -628,6 +545,151 @@
               <div id="updateStatusTxt" class="subtitle" style="margin:0 0 8px;"></div>
               <div id="sysCaps" class="subtitle" style="margin:0 0 12px;">Checking system capabilities…</div>
               <div id="diagLog" class="log-box">Ready.</div>
+            </div>
+          </div>
+
+          <!-- Tab: AI & Behavior -->
+          <div id="stab-behavior" style="display:none;">
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title" style="display:inline-flex;align-items:center;gap:8px;">
+                  <svg class="pi-icon"><use href="#pi-sparkle-ai-01"></use></svg>
+                  AI &amp; Screen Context
+                </span>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>AI Polish</strong>
+                  <div class="subtitle" style="margin:0;">Remove filler words &amp; apply style mode via your available Groq chat model</div>
+                </div>
+                <label class="switch"><input id="aiCleanChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Auto-Tone Matching</strong>
+                  <div class="subtitle" style="margin:0;">Automatically adapt style (Code, Email, Notes) based on your active app</div>
+                </div>
+                <label class="switch"><input id="autoToneChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Screen Context Awareness</strong>
+                  <div class="subtitle" style="margin:0;">Use highlighted screen text &amp; window title to spell symbols and names accurately</div>
+                </div>
+                <label class="switch"><input id="contextAwareChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Voice-Edit Selected Text (Highlight &amp; Speak)</strong>
+                  <div class="subtitle" style="margin:0;">Highlight text anywhere and speak an edit command (e.g. "make this concise", "fix grammar")</div>
+                </div>
+                <label class="switch"><input id="voiceEditChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Translate Speech to English</strong>
+                  <div class="subtitle" style="margin:0;">Speak in any supported language and paste polished English via Groq Whisper</div>
+                </div>
+                <label class="switch"><input id="translateEnChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title" style="display:inline-flex;align-items:center;gap:8px;">
+                  <svg class="pi-icon"><use href="#pi-mic-on"></use></svg>
+                  Audio &amp; Capture
+                </span>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Whisper Mode</strong>
+                  <div class="subtitle" style="margin:0;">Boost soft, quiet speech (3x gain + compressor) for shared spaces</div>
+                </div>
+                <label class="switch"><input id="whisperModeChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Always-Warm Mic</strong>
+                  <div class="subtitle" style="margin:0;">Keep microphone muted on standby for instant 0 ms recording start</div>
+                </div>
+                <label class="switch"><input id="warmMicChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Auto-Stop on Silence</strong>
+                  <div class="subtitle" style="margin:0;">Automatically stop recording &amp; paste after 1.8s of silence once you finish speaking</div>
+                </div>
+                <label class="switch"><input id="autoStopSilenceChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title" style="display:inline-flex;align-items:center;gap:8px;">
+                  <svg class="pi-icon"><use href="#pi-shield-check"></use></svg>
+                  Paste, Overlay &amp; Privacy
+                </span>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Auto-Paste at Cursor</strong>
+                  <div class="subtitle" style="margin:0;">Copies to clipboard &amp; pastes automatically (requires wtype, ydotool, or xdotool on Linux)</div>
+                </div>
+                <label class="switch"><input id="autoPasteChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Restore Previous Clipboard</strong>
+                  <div class="subtitle" style="margin:0;">Restores whatever you had copied right after auto-pasting dictation</div>
+                </div>
+                <label class="switch"><input id="restoreClipboardChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Floating Bar Overlay</strong>
+                  <div class="subtitle" style="margin:0;">Show graphite capsule bar while dictating (expands when text is highlighted)</div>
+                </div>
+                <label class="switch"><input id="showPillChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Desktop Notifications</strong>
+                  <div class="subtitle" style="margin:0;">Show brief notification when dictation completes</div>
+                </div>
+                <label class="switch"><input id="notifyChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Incognito Mode (Don't Save History)</strong>
+                  <div class="subtitle" style="margin:0;">Keep dictations strictly in memory — transcribe and paste without saving to local history</div>
+                </div>
+                <label class="switch"><input id="incognitoChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title" style="display:inline-flex;align-items:center;gap:8px;">
+                  <svg class="pi-icon"><use href="#pi-settings-01"></use></svg>
+                  Offline Fallback (whisper.cpp)
+                </span>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Offline Fallback (whisper.cpp)</strong>
+                  <div class="subtitle" style="margin:0;">Automatically use a local whisper.cpp binary &amp; GGML model when offline</div>
+                </div>
+                <label class="switch"><input id="offlineFallbackChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="field" style="margin-top:12px;">
+                <label for="whisperCliPathInput">whisper.cpp CLI Binary</label>
+                <input id="whisperCliPathInput" type="text" placeholder="whisper-cli" />
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="whisperModelPathInput">Local GGML Model Path (.bin)</label>
+                <input id="whisperModelPathInput" type="text" placeholder="/path/to/ggml-tiny.en.bin" />
+              </div>
             </div>
           </div>
 
