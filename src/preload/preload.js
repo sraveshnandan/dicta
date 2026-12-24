@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('voxa', {
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   processDictation: (payload) => ipcRenderer.invoke('dictation:process', payload),
   summarizeNote: (text) => ipcRenderer.invoke('notes:summarize', text),
+  transcribeAudioFile: (payload) => ipcRenderer.invoke('notes:transcribeFile', payload),
   reprocessHistory: (payload) => ipcRenderer.invoke('history:reprocess', payload),
   exportBackup: () => ipcRenderer.invoke('backup:export'),
   importBackup: () => ipcRenderer.invoke('backup:import'),

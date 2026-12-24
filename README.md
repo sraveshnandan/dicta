@@ -70,14 +70,15 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 ## ✨ Why Dicta?
 
 - **⚡ Sub-400ms Cloud Speed, Zero Local Bloat:** Captures lightweight 16kHz mono audio in memory and streams directly to **Groq LPU** (`whisper-large-v3-turbo`), returning cleaned text without eating gigabytes of RAM or GPU VRAM.
-- **🧠 Screen &amp; Code Context Awareness:** Reads highlighted screen text and active window titles in parallel with Whisper so code symbols, file paths, and names match your screen context.
+- **🧠 Screen Context &amp; Highlight-to-Edit:** Reads highlighted screen text and active window titles in parallel with Whisper—expands the floating pill to preview your selection and lets you speak edit commands (*"make this shorter"*, *"fix grammar"*) in place.
+- **🎧 Drag-and-Drop Audio Transcription:** Drop `.mp3`, `.wav`, `.m4a`, `.webm`, `.ogg`, or `.flac` files directly into **Notes** for full Groq Whisper transcription and one-click AI Summary &amp; Action Items.
 - **🌐 1-Click Translate Speech to English:** Speak in any supported language and paste polished English directly via Groq Whisper `/audio/translations`.
 - **🎛️ Custom Modes &amp; App Rules:** Build reusable custom prompts and automatically match them to specific apps (e.g., GitHub, Slack, Gmail).
 - **📝 AI Meeting Notetaker:** Turn raw voice notes into structured **Summary**, **Key Decisions**, and **Action Items** with one click.
 - **🎙️ Always-Warm Mic, Whisper Mode &amp; Bluetooth Guard:** Keep your mic primed on standby for `0 ms` capture start, boost quiet speech (`3×` gain + compressor), and get automatic Bluetooth headset lag tips.
 - **🎯 Active-App Tone Matching:** Automatically detects your focused window on Linux, Windows, and macOS and adapts formatting for IDEs/terminals (`code`), email clients (`email`), chat (`casual`), or notes (`concise`).
-- **🔍 History Diff Inspector &amp; One-Click Re-run:** Every dictation is saved locally with `Cleaned | Raw | Changes` diff highlighting, `"Why this result"` reasoning, one-click **"Re-run as…"** mode switching, and JSON/TXT export.
-- **📋 Clipboard Restore &amp; Silence Auto-Stop:** Automatically restores your previous clipboard after auto-pasting, and supports hands-free **Auto-Stop on Silence** (`1.8s` VAD).
+- **🔍 History Diff Inspector, Learn Word &amp; Re-run:** Every dictation is saved locally with `Cleaned | Raw | Changes` diff highlighting, 1-click **"Add a word"** to Dictionary, **"Re-run as…"** mode switching, and JSON/TXT export.
+- **📋 Clipboard Restore, Silence Auto-Stop &amp; Incognito Mode:** Restores your previous clipboard after auto-pasting, supports hands-free **Auto-Stop on Silence** (`1.8s` VAD), and offers **Incognito Mode** to transcribe &amp; paste without saving history.
 - **💾 Portable Backups:** Export and import your Dictionary, Snippets, Custom Modes, and Settings as JSON (API key excluded).
 - **✨ Polished Native UI &amp; `⌘K` Command Palette:** Crisp Pikaicons across every view, macOS `hiddenInset` vibrancy sidebar, Light &amp; Dark themes, and a responsive layout that adapts seamlessly from desktop to split-screen icon rail (`≤820px`) and mobile drawer (`≤640px`).
 - **📖 Personal Dictionary &amp; Whisper Prompt Biasing:** Pin custom names, technical terms, and up to 3 languages directly into Whisper's prompt hints so jargon is spelled right on the first try.
