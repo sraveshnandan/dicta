@@ -74,6 +74,16 @@ function hideBanner() {
   $('banner').classList.add('hidden');
 }
 
+const VIEW_TITLES = {
+  home: 'Home',
+  history: 'History',
+  notes: 'Notes',
+  dict: 'Dictionary',
+  snips: 'Snippets',
+  style: 'Style',
+  settings: 'Settings'
+};
+
 function switchView(name) {
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.view === name);
@@ -81,6 +91,10 @@ function switchView(name) {
   document.querySelectorAll('.view').forEach((v) => {
     v.classList.toggle('active', v.id === `v-${name}`);
   });
+  const titleEl = $('topbarViewTitle');
+  if (titleEl) titleEl.textContent = VIEW_TITLES[name] || 'Dicta';
+  const shell = $('appShell');
+  if (shell) shell.classList.remove('mobile-nav-open');
 }
 
 function renderKeycaps(acc) {
@@ -644,14 +658,14 @@ function renderHome() {
     row.className = 'recent-row';
     row.innerHTML = `
       <div class="mode-icon-box">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <svg class="pi-icon"><use href="#pi-mic-on"></use></svg>
       </div>
       <div class="recent-body">
         <div class="recent-text">${escapeHtml(item.text)}</div>
         <div class="recent-meta">${escapeHtml(item.appName || item.mode)} · ${escapeHtml(timeAgo(item.ts))} · ${item.words} words</div>
       </div>
       <button class="btn icon-only" title="Copy">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <svg class="pi-icon"><use href="#pi-copy-default"></use></svg>
       </button>
     `;
     row.querySelector('.recent-body').onclick = () => {
@@ -970,6 +984,10 @@ function applyTheme(theme = 'system') {
   document.querySelectorAll('#themeSelector .seg-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.themeVal === theme);
   });
+  const iconUse = document.querySelector('#quickThemeIcon use');
+  if (iconUse) {
+    iconUse.setAttribute('href', resolved === 'dark' ? '#pi-sun' : '#pi-moon');
+  }
 }
 
 function renderAll() {
@@ -1268,6 +1286,11 @@ async function init() {
     localStorage.setItem('dicta_groq_key', state.cfg.groqKey);
   }
   platformInfo = await window.voxa.getPlatformInfo();
+  const platClass = platformInfo.platform === 'darwin' ? 'platform-mac'
+    : (platformInfo.platform === 'win32' ? 'platform-win' : 'platform-linux');
+  document.body.classList.add(platClass);
+  const cmdHint = $('cmdShortcutHint');
+  if (cmdHint) cmdHint.textContent = platformInfo.platform === 'darwin' ? '⌘K' : 'Ctrl K';
   drawIdleWave();
   await populateMics();
   renderAll();
@@ -1286,6 +1309,27 @@ async function init() {
     const collapsed = $('appShell').classList.toggle('sidebar-collapsed');
     localStorage.setItem('voxa_sidebar_collapsed', collapsed ? '1' : '0');
   });
+
+  if ($('mobileMenuBtn')) {
+    $('mobileMenuBtn').addEventListener('click', () => {
+      $('appShell').classList.toggle('mobile-nav-open');
+    });
+  }
+  if ($('mobileBackdrop')) {
+    $('mobileBackdrop').addEventListener('click', () => {
+      $('appShell').classList.remove('mobile-nav-open');
+    });
+  }
+  if ($('quickThemeBtn')) {
+    $('quickThemeBtn').addEventListener('click', async () => {
+      const cur = document.documentElement.getAttribute('data-theme') || 'light';
+      const next = cur === 'dark' ? 'light' : 'dark';
+      state = await window.voxa.saveState({ cfg: { theme: next } });
+      applyTheme(next);
+    });
+  }
+
+  initCommandPalette();
 
   $('nav').addEventListener('click', (e) => {
     const btn = e.target.closest('.nav-btn');
@@ -1655,6 +1699,115 @@ async function init() {
     if (!document.hidden) updateGreeting();
   });
   setInterval(updateGreeting, 60000);
+}
+
+function initCommandPalette() {
+  const backdrop = $('cmdPaletteBackdrop');
+  const input = $('cmdPaletteInput');
+  const list = $('cmdPaletteList');
+  const btn = $('cmdPaletteBtn');
+  if (!backdrop || !input || !list) return;
+
+  let selectedIdx = 0;
+
+  const commands = () => [
+    { id: 'dictate', label: recording ? 'Stop Dictation' : 'Start Dictation', icon: 'pi-mic-on', kbd: 'Shift+Space', run: () => toggleRecording(false) },
+    { id: 'home', label: 'Go to Home', icon: 'pi-home-simple', kbd: '', run: () => switchView('home') },
+    { id: 'history', label: 'Go to History', icon: 'pi-clock-default', kbd: '', run: () => switchView('history') },
+    { id: 'notes', label: 'Go to Notes', icon: 'pi-file02-default', kbd: '', run: () => switchView('notes') },
+    { id: 'dict', label: 'Go to Dictionary', icon: 'pi-bookmark-default', kbd: '', run: () => switchView('dict') },
+    { id: 'snips', label: 'Go to Snippets', icon: 'pi-lightning-thunder-electric-on', kbd: '', run: () => switchView('snips') },
+    { id: 'style', label: 'Go to Style & Modes', icon: 'pi-sparkle-ai-01', kbd: '', run: () => switchView('style') },
+    { id: 'settings', label: 'Go to Settings', icon: 'pi-settings-01', kbd: '', run: () => switchView('settings') },
+    { id: 'theme', label: 'Toggle Light / Dark Theme', icon: 'pi-sun', kbd: '', run: () => $('quickThemeBtn')?.click() },
+    { id: 'wizard', label: 'Run Setup Wizard', icon: 'pi-sparkle-ai-01', kbd: '', run: () => openWizard() }
+  ];
+
+  function render(query = '') {
+    const q = query.trim().toLowerCase();
+    const items = commands().filter((c) => !q || c.label.toLowerCase().includes(q));
+    if (selectedIdx >= items.length) selectedIdx = Math.max(0, items.length - 1);
+    list.innerHTML = '';
+    if (!items.length) {
+      list.innerHTML = '<div class="empty-state" style="padding:18px;">No matching commands.</div>';
+      return items;
+    }
+    items.forEach((cmd, idx) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = `palette-item${idx === selectedIdx ? ' selected' : ''}`;
+      el.innerHTML = `
+        <span class="palette-item-left">
+          <svg class="pi-icon"><use href="#${cmd.icon}"></use></svg>
+          <span>${escapeHtml(cmd.label)}</span>
+        </span>
+        ${cmd.kbd ? `<span class="kbd">${escapeHtml(cmd.kbd)}</span>` : ''}
+      `;
+      el.addEventListener('click', () => {
+        close();
+        cmd.run();
+      });
+      list.appendChild(el);
+    });
+    return items;
+  }
+
+  function open() {
+    selectedIdx = 0;
+    input.value = '';
+    backdrop.classList.remove('hidden');
+    render('');
+    setTimeout(() => input.focus(), 10);
+  }
+
+  function close() {
+    backdrop.classList.add('hidden');
+  }
+
+  if (btn) btn.addEventListener('click', open);
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) close();
+  });
+
+  input.addEventListener('input', () => {
+    selectedIdx = 0;
+    render(input.value);
+  });
+
+  input.addEventListener('keydown', (e) => {
+    const items = commands().filter((c) => !input.value.trim() || c.label.toLowerCase().includes(input.value.trim().toLowerCase()));
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (items.length) {
+        selectedIdx = (selectedIdx + 1) % items.length;
+        render(input.value);
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (items.length) {
+        selectedIdx = (selectedIdx - 1 + items.length) % items.length;
+        render(input.value);
+      }
+    } else if (e.key === 'Enter' && items[selectedIdx]) {
+      e.preventDefault();
+      const target = items[selectedIdx];
+      close();
+      target.run();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (backdrop.classList.contains('hidden')) open();
+      else close();
+    } else if (e.key === 'Escape' && !backdrop.classList.contains('hidden')) {
+      close();
+    }
+  });
 }
 
 init();
