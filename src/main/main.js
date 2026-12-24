@@ -177,13 +177,19 @@ function buildTrayMenu() {
 }
 
 function createMainWindow() {
+  const isMac = process.platform === 'darwin';
   mainWin = new BrowserWindow({
-    width: 1040,
-    height: 720,
-    minWidth: 460,
-    minHeight: 560,
+    width: 1080,
+    height: 740,
+    minWidth: 360,
+    minHeight: 520,
     title: 'Dicta',
-    backgroundColor: '#F8F8F7',
+    backgroundColor: '#141413',
+    ...(isMac ? {
+      titleBarStyle: 'hiddenInset',
+      trafficLightPosition: { x: 16, y: 18 },
+      vibrancy: 'sidebar'
+    } : {}),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, '../preload/preload.js'),

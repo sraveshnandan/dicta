@@ -15,13 +15,15 @@ export default function ChangelogPage() {
         <div className="doc-card" style={{ marginTop: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
             <span className="hero-pill-badge">v1.3.0 — LATEST</span>
-            <span className="eyebrow">2026-12-23</span>
+            <span className="eyebrow">2026-12-24</span>
           </div>
-          <h3>Clipboard Restore, Silence Auto-Stop, History Re-run &amp; Backups</h3>
+          <h3>macOS-Grade UI Redesign, Pikaicons, ⌘K Palette &amp; Usability</h3>
           <p style={{ marginBottom: '12px' }}>
-            Everyday usability upgrades for hands-free dictation, zero clipboard loss, and portable backups.
+            Complete desktop UI polish with Pikaicons, Command Palette, responsive split-screen/mobile layouts, and hands-free dictation upgrades.
           </p>
           <ul>
+            <li><strong>Redesigned Desktop Hub &amp; Pikaicons:</strong> Unified topbar, macOS vibrancy sidebar, original Dicta logo across collapsed/expanded states, and 38 locally bundled Pikaicons across all views &amp; the floating capsule pill.</li>
+            <li><strong>⌘K / Ctrl+K Command Palette &amp; Responsive Layout:</strong> Keyboard-driven quick navigation, Light/Dark quick toggle, auto-collapsing icon rail (<code>641px–820px</code>), and slide-over mobile drawer (<code>≤640px</code>).</li>
             <li><strong>Restore Previous Clipboard:</strong> Snapshots your clipboard before auto-pasting and restores it right after paste completes.</li>
             <li><strong>Auto-Stop on Silence (VAD):</strong> Hands-free recording automatically stops and pastes after 1.8s of trailing silence once speech is detected.</li>
             <li><strong>History &quot;Re-run as…&quot;:</strong> Re-format any past dictation into Clean, Email, Code, or Notes with one click without re-speaking.</li>

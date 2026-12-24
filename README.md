@@ -79,6 +79,7 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 - **🔍 History Diff Inspector &amp; One-Click Re-run:** Every dictation is saved locally with `Cleaned | Raw | Changes` diff highlighting, `"Why this result"` reasoning, one-click **"Re-run as…"** mode switching, and JSON/TXT export.
 - **📋 Clipboard Restore &amp; Silence Auto-Stop:** Automatically restores your previous clipboard after auto-pasting, and supports hands-free **Auto-Stop on Silence** (`1.8s` VAD).
 - **💾 Portable Backups:** Export and import your Dictionary, Snippets, Custom Modes, and Settings as JSON (API key excluded).
+- **✨ Polished Native UI &amp; `⌘K` Command Palette:** Crisp Pikaicons across every view, macOS `hiddenInset` vibrancy sidebar, Light &amp; Dark themes, and a responsive layout that adapts seamlessly from desktop to split-screen icon rail (`≤820px`) and mobile drawer (`≤640px`).
 - **📖 Personal Dictionary &amp; Whisper Prompt Biasing:** Pin custom names, technical terms, and up to 3 languages directly into Whisper's prompt hints so jargon is spelled right on the first try.
 - **🔒 Private by Default (BYOK):** No account, no subscription, and no Dicta proxy server. Your audio goes straight from your machine to Groq using your own free API key (`28,800s / 8 hours` per day free tier).
 
