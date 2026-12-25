@@ -11,6 +11,12 @@ const {
   shell,
   dialog
 } = require('electron');
+
+// Must run before app.whenReady() so Windows Taskbar & Notification Center show "Dicta" instead of "electron.app.*"
+app.setName('Dicta');
+if (process.platform === 'win32') {
+  app.setAppUserModelId('app.dicta.dictation');
+}
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
@@ -25,7 +31,7 @@ const {
   verifyApiKey,
   prewarmGroqConnection
 } = require('./groq');
-const { transcribeOffline } = require('./offline');
+const { transcribeOffline, downloadOfflineModel, checkWhisperCli, getRecommendedOfflineModels } = require('./offline');
 let autoUpdater = null;
 try {
   ({ autoUpdater } = require('electron-updater'));
@@ -179,12 +185,14 @@ function buildTrayMenu() {
 
 function createMainWindow() {
   const isMac = process.platform === 'darwin';
+  const appIconPath = path.join(__dirname, '../../assets/icon.png');
   mainWin = new BrowserWindow({
     width: 1080,
     height: 740,
     minWidth: 360,
     minHeight: 520,
     title: 'Dicta',
+    icon: appIconPath,
     backgroundColor: '#141413',
     ...(isMac ? {
       titleBarStyle: 'hiddenInset',
@@ -196,7 +204,8 @@ function createMainWindow() {
       preload: path.join(__dirname, '../preload/preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false
+      sandbox: false,
+      backgroundThrottling: false
     }
   });
 
@@ -360,6 +369,9 @@ function restoreTokens(text) {
 app.on('second-instance', showMainWindow);
 
 app.whenReady().then(async () => {
+  if (process.platform === 'win32') {
+    app.setAppUserModelId('app.dicta.dictation');
+  }
   prewarmGroqConnection();
   await startTriggerServer();
   const initialState = store.load();
@@ -367,7 +379,7 @@ app.whenReady().then(async () => {
   createPillWindow();
 
   tray = new Tray(createTrayIcon());
-  tray.setToolTip('Dicta — Voice Dictation');
+  tray.setToolTip('Dicta: Voice Dictation');
   tray.setContextMenu(buildTrayMenu());
   tray.on('click', showMainWindow);
 
@@ -377,6 +389,12 @@ app.whenReady().then(async () => {
     registerGlobalHotkey(initialState.cfg.hotkey);
   }
   prewarmGroqConnection();
+
+  if (autoUpdater && app.isPackaged) {
+    setTimeout(() => {
+      autoUpdater.checkForUpdates().catch(() => {});
+    }, 8000);
+  }
 
   if (isDev) {
     const fs = require('fs');
@@ -553,6 +571,45 @@ ipcMain.handle('groq:verify', async (_, key) => {
 ipcMain.handle('app:openDataDir', async () => {
   await shell.openPath(app.getPath('userData'));
   return app.getPath('userData');
+});
+
+ipcMain.handle('app:quit', () => {
+  quitting = true;
+  app.quit();
+  return true;
+});
+
+ipcMain.handle('offline:status', async (_, binPath) => {
+  const cli = await checkWhisperCli(binPath || store.state.cfg.whisperCppPath || 'whisper-cli');
+  const modelPath = (store.state.cfg.whisperModelPath || '').trim();
+  const modelExists = Boolean(modelPath && fs.existsSync(modelPath));
+  const recommendation = getRecommendedOfflineModels();
+  return { ...cli, modelPath, modelExists, recommendation };
+});
+
+ipcMain.handle('offline:browse', async (_, kind) => {
+  const isModel = kind === 'model';
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWin, {
+    properties: ['openFile'],
+    filters: isModel ? [{ name: 'GGML Model', extensions: ['bin'] }] : []
+  });
+  if (canceled || !filePaths || !filePaths[0]) return { ok: false };
+  return { ok: true, filePath: filePaths[0] };
+});
+
+ipcMain.handle('offline:downloadModel', async (_, modelId) => {
+  const destDir = path.join(app.getPath('userData'), 'models');
+  const res = await downloadOfflineModel({
+    modelId: modelId || 'tiny.en',
+    destDir,
+    onProgress: (p) => {
+      if (mainWin && !mainWin.isDestroyed()) {
+        mainWin.webContents.send('offline:downloadProgress', p);
+      }
+    }
+  });
+  const nextState = store.save({ cfg: { whisperModelPath: res.filePath, offlineFallback: true } });
+  return { ok: true, filePath: res.filePath, state: nextState };
 });
 
 ipcMain.handle('shell:openExternal', async (_, url) => {
@@ -936,6 +993,7 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
   if (cfg.notify && Notification.isSupported()) {
     new Notification({
       title: 'Dicta',
+      icon: path.join(__dirname, '../../assets/icon.png'),
       body: finalText.slice(0, 120) + (finalText.length > 120 ? '…' : ''),
       silent: true
     }).show();

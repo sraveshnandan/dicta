@@ -446,6 +446,35 @@ async function startRecording(forNote = false) {
     recStartTime = performance.now();
     heardSpeech = false;
     lastSpeechAt = recStartTime;
+    if (window.__pillTimerId) clearInterval(window.__pillTimerId);
+    window.__pillTimerId = setInterval(() => {
+      if (!recording || !analyser) return;
+      const buf = new Uint8Array(analyser.fftSize);
+      analyser.getByteTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) {
+        const v = (buf[i] - 128) / 128;
+        sum += v * v;
+      }
+      const avgLevel = Math.sqrt(sum / buf.length);
+      const now = performance.now();
+      if (avgLevel > 0.045) {
+        heardSpeech = true;
+        lastSpeechAt = now;
+      } else if (
+        state?.cfg?.autoStopSilence &&
+        heardSpeech &&
+        !noteDictateMode &&
+        now - recStartTime > 1500 &&
+        now - lastSpeechAt > 1800
+      ) {
+        stopRecording();
+        return;
+      }
+      const level = Math.min(1, avgLevel * 2.2);
+      const elapsedSec = (now - recStartTime) / 1000;
+      window.voxa.setPillState({ visible: true, status: 'listening', level, elapsedSec });
+    }, 90);
     drawLiveWave();
   } catch (err) {
     starting = false;
@@ -473,6 +502,10 @@ function resetMicUI(label = 'Ready') {
 
 async function cleanupAudio() {
   cancelAnimationFrame(rafId);
+  if (window.__pillTimerId) {
+    clearInterval(window.__pillTimerId);
+    window.__pillTimerId = null;
+  }
   if (audioCtx) {
     try { await audioCtx.close(); } catch {}
     audioCtx = null;
@@ -513,7 +546,7 @@ async function stopRecording() {
 
   if (durationSec < 0.35 || !blob || blob.size < 1000) {
     $('talkLbl').textContent = 'Dictate';
-    $('stateLbl').textContent = 'Too short — hold or speak longer';
+    $('stateLbl').textContent = 'Too short. Hold or speak longer';
     window.voxa.setPillState({ visible: false });
     return;
   }
@@ -1220,7 +1253,7 @@ function renderWizard() {
         </div>
         <p class="subtitle">Practice right here. Nothing leaves or saves to History.</p>
         <div class="card" style="margin-top:16px;">
-          <input id="wizTryIn" type="text" value="Um, let's meet Tuesday — no, Thursday at three." />
+          <input id="wizTryIn" type="text" value="Um, let's meet Tuesday, no, Thursday at three." />
           <div style="margin-top:10px;display:flex;justify-content:flex-end;">
             <button id="wizRunTry" class="btn primary" type="button">Polish with Groq →</button>
           </div>
@@ -1254,8 +1287,20 @@ function renderWizard() {
             <button class="seg-btn ${state.cfg.mode === 'notes' ? 'active' : ''}" data-m="notes">Notes</button>
           </div>
         </div>
+        <div class="card" style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div>
+            <div style="font-weight:600;font-size:13px;">Built by Sravesh Nandan · MIT Open Source</div>
+            <div class="subtitle" style="margin:2px 0 0;">Enjoying Dicta? Star the repo or follow on GitHub.</div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button id="wizStarBtn" type="button" class="btn primary">★ Star on GitHub</button>
+            <button id="wizProfileBtn" type="button" class="btn">GitHub Profile</button>
+          </div>
+        </div>
       </div>
     `;
+    $('wizStarBtn')?.addEventListener('click', () => window.voxa.openExternal('https://github.com/sraveshnandan/dicta'));
+    $('wizProfileBtn')?.addEventListener('click', () => window.voxa.openExternal('https://github.com/sraveshnandan'));
     body.querySelectorAll('#wizStyleSel .seg-btn').forEach((b) => {
       b.onclick = async () => {
         state = await window.voxa.saveState({ cfg: { mode: b.dataset.m } });
@@ -1365,6 +1410,9 @@ async function init() {
     if (btn) switchView(btn.dataset.view);
   });
   $('settingsNavBtn').addEventListener('click', () => switchView('settings'));
+  if ($('quitAppBtn')) {
+    $('quitAppBtn').addEventListener('click', () => window.voxa.quitApp());
+  }
   $('viewAllHistBtn').addEventListener('click', () => switchView('history'));
   $('tryNotesBtn').addEventListener('click', () => switchView('notes'));
   $('bannerAction').addEventListener('click', () => switchView('settings'));
@@ -1658,6 +1706,8 @@ async function init() {
     setTimeout(() => window.voxa.setPillState({ visible: false }), 2200);
   });
   $('openDataDirBtn').addEventListener('click', () => window.voxa.openDataDir());
+  $('aboutStarBtn')?.addEventListener('click', () => window.voxa.openExternal('https://github.com/sraveshnandan/dicta'));
+  $('aboutProfileBtn')?.addEventListener('click', () => window.voxa.openExternal('https://github.com/sraveshnandan'));
 
   $('openWizardBtn').addEventListener('click', openWizard);
   $('wizBackBtn').addEventListener('click', () => { if (wizardStep > 0) { wizardStep--; renderWizard(); } });
@@ -1747,6 +1797,86 @@ async function init() {
   if ($('whisperModelPathInput')) {
     $('whisperModelPathInput').addEventListener('change', async (e) => {
       state = await window.voxa.saveState({ cfg: { whisperModelPath: e.target.value.trim() } });
+      refreshOfflineStatus();
+    });
+  }
+
+  async function refreshOfflineStatus() {
+    const txt = $('offlineStatusTxt');
+    const sel = $('offlineModelSelect');
+    const badge = $('offlineRecBadge');
+    if (!txt || !window.voxa.getOfflineStatus) return;
+    try {
+      const s = await window.voxa.getOfflineStatus($('whisperCliPathInput')?.value);
+      const cliLabel = s.available ? `CLI ready (${s.bin})` : `CLI not found (${s.bin})`;
+      const modLabel = s.modelExists ? 'Model ready ✓' : 'No GGML model selected';
+      txt.textContent = `${cliLabel} · ${modLabel}`;
+      if (s.recommendation && sel) {
+        const rec = s.recommendation;
+        if (badge) badge.textContent = `${rec.platformLabel} · Best: ${rec.recommendedId}`;
+        sel.innerHTML = rec.models.map((m) => (
+          `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)} · ${escapeHtml(m.sizeLabel)} · ${escapeHtml(m.speedLabel)}${m.recommended ? ' (Recommended)' : ''}</option>`
+        )).join('');
+        sel.value = rec.recommendedId;
+      }
+    } catch {}
+  }
+  refreshOfflineStatus();
+
+  if ($('browseCliBtn')) {
+    $('browseCliBtn').addEventListener('click', async () => {
+      const res = await window.voxa.browseOfflineFile('cli');
+      if (res?.ok && res.filePath) {
+        $('whisperCliPathInput').value = res.filePath;
+        state = await window.voxa.saveState({ cfg: { whisperCppPath: res.filePath } });
+        refreshOfflineStatus();
+      }
+    });
+  }
+  if ($('browseModelBtn')) {
+    $('browseModelBtn').addEventListener('click', async () => {
+      const res = await window.voxa.browseOfflineFile('model');
+      if (res?.ok && res.filePath) {
+        $('whisperModelPathInput').value = res.filePath;
+        state = await window.voxa.saveState({ cfg: { whisperModelPath: res.filePath } });
+        refreshOfflineStatus();
+      }
+    });
+  }
+  if (window.voxa.onOfflineDownloadProgress) {
+    window.voxa.onOfflineDownloadProgress((p) => {
+      const wrap = $('offlineDlWrap');
+      const bar = $('offlineDlBar');
+      const txt = $('offlineStatusTxt');
+      if (wrap) wrap.classList.remove('hidden');
+      if (bar) bar.style.width = `${p.percent || 0}%`;
+      if (txt) txt.textContent = `Downloading local GGML model… ${p.percent || 0}%`;
+    });
+  }
+  async function startModelDownload(modelId) {
+    const txt = $('offlineStatusTxt');
+    const wrap = $('offlineDlWrap');
+    const bar = $('offlineDlBar');
+    if (wrap) wrap.classList.remove('hidden');
+    if (bar) bar.style.width = '2%';
+    if (txt) txt.textContent = `Starting ${modelId} download…`;
+    try {
+      const res = await window.voxa.downloadOfflineModel(modelId);
+      if (res?.ok && res.state) {
+        state = res.state;
+        renderAll();
+        if (txt) txt.textContent = `Downloaded ${modelId} ✓ (${res.filePath})`;
+      }
+    } catch (err) {
+      if (txt) txt.textContent = `Download failed: ${err.message}`;
+    } finally {
+      if (wrap) setTimeout(() => wrap.classList.add('hidden'), 1500);
+    }
+  }
+  if ($('dlOfflineModelBtn')) {
+    $('dlOfflineModelBtn').addEventListener('click', () => {
+      const chosen = $('offlineModelSelect')?.value || 'base.en';
+      startModelDownload(chosen);
     });
   }
 
@@ -1836,7 +1966,8 @@ function initCommandPalette() {
     { id: 'settings', label: 'Go to Settings', icon: 'pi-settings-01', kbd: '', run: () => switchView('settings') },
     { id: 'theme', label: 'Toggle Light / Dark Theme', icon: 'pi-sun', kbd: '', run: () => $('quickThemeBtn')?.click() },
     { id: 'incognito', label: state?.cfg?.incognitoMode ? 'Disable Incognito Mode' : 'Enable Incognito Mode', icon: 'pi-eye-off', kbd: '', run: async () => { state = await window.voxa.saveState({ cfg: { incognitoMode: !state?.cfg?.incognitoMode } }); renderAll(); } },
-    { id: 'wizard', label: 'Run Setup Wizard', icon: 'pi-sparkle-ai-01', kbd: '', run: () => openWizard() }
+    { id: 'wizard', label: 'Run Setup Wizard', icon: 'pi-sparkle-ai-01', kbd: '', run: () => openWizard() },
+    { id: 'quit', label: 'Quit Dicta Completely', icon: 'pi-multiple-cross-cancel-default', kbd: '', run: () => window.voxa.quitApp() }
   ];
 
   function render(query = '') {

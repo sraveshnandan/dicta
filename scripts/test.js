@@ -79,7 +79,8 @@ test('HTML & CSS files exist and contain required element IDs', () => {
     'holdToTalkChk', 'offlineFallbackChk', 'whisperCliPathInput', 'whisperModelPathInput',
     'checkUpdateBtn', 'updateStatusTxt', 'restoreClipboardChk', 'autoStopSilenceChk',
     'exportBackupBtn', 'importBackupBtn', 'noteStats', 'noteAudioDrop', 'voiceEditChk',
-    'incognitoChk', 'incognitoBadge', 'cmdPaletteBtn'
+    'incognitoChk', 'incognitoBadge', 'cmdPaletteBtn', 'quitAppBtn', 'offlineModelSelect',
+    'dlOfflineModelBtn', 'browseCliBtn', 'browseModelBtn'
   ];
   for (const id of requiredIds) {
     assert.ok(html.includes(`id="${id}"`), `Missing id="${id}" in index.html`);

@@ -14,7 +14,24 @@ export default function ChangelogPage() {
 
         <div className="doc-card" style={{ marginTop: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-            <span className="hero-pill-badge">v1.3.0 — LATEST</span>
+            <span className="hero-pill-badge">v1.3.1 — LATEST</span>
+            <span className="eyebrow">2026-12-25</span>
+          </div>
+          <h3>Branded Windows Installer, Background Pill Timer &amp; Offline Model Downloader</h3>
+          <p style={{ marginBottom: '12px' }}>
+            Polished Windows experience, reliable background recording timer, and hardware-aware local model downloads.
+          </p>
+          <ul>
+            <li><strong>Windows NSIS Installer &amp; OS Identity:</strong> Multi-step installer with Privacy Policy &amp; MIT License agreement, custom install directory picker, multi-size <code>icon.ico</code>, proper Taskbar &amp; Notification Center branding (<code>app.dicta.dictation</code>), and GitHub Star finish link.</li>
+            <li><strong>Background Pill Timer Fix:</strong> Disabled renderer background throttling and added an interval timer so the floating pill clock, waveform, and silence auto-stop keep ticking when minimized or closed to tray.</li>
+            <li><strong>Hardware-Aware Offline Model Downloader:</strong> Auto-recommends the best GGML model (<code>tiny.en</code>, <code>base.en</code>, <code>base</code>, or <code>small.en</code>) for your OS &amp; RAM with 1-click download progress and Browse pickers.</li>
+            <li><strong>Quit Control &amp; Auto-Update Check:</strong> Added <strong>Quit Dicta</strong> in the sidebar &amp; Command Palette, plus automatic startup update checks on packaged builds.</li>
+          </ul>
+        </div>
+
+        <div className="doc-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+            <span className="hero-pill-badge">v1.3.0</span>
             <span className="eyebrow">2026-12-24</span>
           </div>
           <h3>macOS-Grade UI Redesign, Pikaicons, ⌘K Palette &amp; Usability</h3>

@@ -111,6 +111,10 @@
           <svg class="pi-icon"><use href="#pi-settings-01"></use></svg>
           <span class="nav-label">Settings</span>
         </button>
+        <button class="nav-btn" id="quitAppBtn" title="Stop &amp; Quit Dicta">
+          <svg class="pi-icon"><use href="#pi-multiple-cross-cancel-default"></use></svg>
+          <span class="nav-label">Quit Dicta</span>
+        </button>
 
         <div class="status-card">
           <div class="status-card-top">
@@ -496,7 +500,7 @@
                 <div class="field" style="margin-bottom:0;">
                   <label for="micSelect">Microphone</label>
                   <select id="micSelect"></select>
-                  <div id="btMicTip" class="subtitle hidden" style="margin:6px 0 0;color:var(--accent);">Bluetooth headset detected — enable Always-Warm Mic below to avoid activation delay.</div>
+                  <div id="btMicTip" class="subtitle hidden" style="margin:6px 0 0;color:var(--accent);">Bluetooth headset detected. Enable Always-Warm Mic below to avoid activation delay.</div>
                 </div>
               </div>
               <div class="field">
@@ -545,6 +549,13 @@
               <div id="updateStatusTxt" class="subtitle" style="margin:0 0 8px;"></div>
               <div id="sysCaps" class="subtitle" style="margin:0 0 12px;">Checking system capabilities…</div>
               <div id="diagLog" class="log-box">Ready.</div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-size:12px;color:var(--ink-2);">
+                <span>Built by <strong>Sravesh Nandan</strong> · Open Source (MIT)</span>
+                <div style="display:flex;gap:8px;">
+                  <button id="aboutStarBtn" type="button" class="btn">★ Star on GitHub</button>
+                  <button id="aboutProfileBtn" type="button" class="btn">GitHub Profile</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -662,7 +673,7 @@
               <div class="toggle-row">
                 <div>
                   <strong>Incognito Mode (Don't Save History)</strong>
-                  <div class="subtitle" style="margin:0;">Keep dictations strictly in memory — transcribe and paste without saving to local history</div>
+                  <div class="subtitle" style="margin:0;">Keep dictations strictly in memory: transcribe and paste without saving to local history</div>
                 </div>
                 <label class="switch"><input id="incognitoChk" type="checkbox" /><span class="slider"></span></label>
               </div>
@@ -684,11 +695,37 @@
               </div>
               <div class="field" style="margin-top:12px;">
                 <label for="whisperCliPathInput">whisper.cpp CLI Binary</label>
-                <input id="whisperCliPathInput" type="text" placeholder="whisper-cli" />
+                <div class="inline-form" style="margin-bottom:0;">
+                  <input id="whisperCliPathInput" type="text" placeholder="whisper-cli" />
+                  <button id="browseCliBtn" type="button" class="btn">Browse…</button>
+                </div>
+              </div>
+              <div class="field" style="margin-bottom:12px;">
+                <label for="whisperModelPathInput">Local GGML Model Path (.bin)</label>
+                <div class="inline-form" style="margin-bottom:0;">
+                  <input id="whisperModelPathInput" type="text" placeholder="/path/to/ggml-tiny.en.bin" />
+                  <button id="browseModelBtn" type="button" class="btn">Browse…</button>
+                </div>
               </div>
               <div class="field" style="margin-bottom:0;">
-                <label for="whisperModelPathInput">Local GGML Model Path (.bin)</label>
-                <input id="whisperModelPathInput" type="text" placeholder="/path/to/ggml-tiny.en.bin" />
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                  <label for="offlineModelSelect" style="margin-bottom:0;">Local GGML Model</label>
+                  <span id="offlineRecBadge" class="status-pill">Detecting hardware…</span>
+                </div>
+                <div class="inline-form" style="margin-bottom:8px;">
+                  <select id="offlineModelSelect">
+                    <option value="tiny.en">Tiny (English) · ~75 MB · Fastest</option>
+                    <option value="base.en">Base (English) · ~142 MB · Balanced</option>
+                    <option value="base">Base (Multilingual) · ~142 MB · 99 languages</option>
+                    <option value="small.en">Small (English) · ~466 MB · High accuracy</option>
+                  </select>
+                  <button id="dlOfflineModelBtn" type="button" class="btn primary">
+                    <svg class="pi-icon"><use href="#pi-download-down"></use></svg>
+                    Download Model
+                  </button>
+                </div>
+                <div id="offlineDlWrap" class="usage-bar-wrap hidden" style="margin-bottom:6px;"><div id="offlineDlBar" class="usage-bar"></div></div>
+                <div id="offlineStatusTxt" class="subtitle" style="margin:0;"></div>
               </div>
             </div>
           </div>

@@ -185,7 +185,7 @@ async function grabSelectedText() {
       await execFileAsync(
         'powershell',
         ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^c')"],
-        { timeout: 2000, windowsHide: true }
+        { timeout: 3500, windowsHide: true }
       );
     } else if (process.platform === 'darwin') {
       await execFileAsync('osascript', ['-e', 'tell application "System Events" to keystroke "c" using command down'], { timeout: 2000 });
