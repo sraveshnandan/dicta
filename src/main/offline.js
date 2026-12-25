@@ -121,15 +121,65 @@ async function downloadOfflineModel({ modelId = 'tiny.en', destDir, onProgress }
   }
 }
 
-async function checkWhisperCli(binPath = 'whisper-cli') {
-  const bin = (binPath || 'whisper-cli').trim();
-  try {
-    await execFileAsync(bin, ['--help'], { timeout: 2500, windowsHide: true });
-    return { available: true, bin };
-  } catch (err) {
-    if (err && err.code === 'ENOENT') return { available: false, bin };
-    return { available: true, bin };
+function findExeRecursive(dir, names) {
+  if (!fs.existsSync(dir)) return '';
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const found = findExeRecursive(full, names);
+      if (found) return found;
+    } else if (names.includes(entry.name.toLowerCase())) {
+      return full;
+    }
   }
+  return '';
+}
+
+async function checkWhisperCli(binPath = 'whisper-cli', userDataDir = '') {
+  const candidates = [(binPath || 'whisper-cli').trim()];
+  if (userDataDir) {
+    const binDir = path.join(userDataDir, 'bin');
+    const found = findExeRecursive(binDir, ['whisper-cli.exe', 'main.exe', 'whisper-cli', 'whisper']);
+    if (found) candidates.push(found);
+  }
+  if (process.platform === 'darwin') {
+    candidates.push('/opt/homebrew/bin/whisper-cli', '/usr/local/bin/whisper-cli');
+  }
+  for (const bin of candidates) {
+    if (!bin) continue;
+    try {
+      await execFileAsync(bin, ['--help'], { timeout: 2500, windowsHide: true });
+      return { available: true, bin };
+    } catch (err) {
+      if (err && err.code !== 'ENOENT') return { available: true, bin };
+    }
+  }
+  return { available: false, bin: candidates[0] || 'whisper-cli' };
+}
+
+async function downloadWhisperCli({ destDir, onProgress }) {
+  if (process.platform === 'win32') {
+    fs.mkdirSync(destDir, { recursive: true });
+    const zipPath = path.join(destDir, 'whisper-bin-x64.zip');
+    const url = 'https://github.com/ggml-org/whisper.cpp/releases/latest/download/whisper-bin-x64.zip';
+    await downloadWithRedirects(url, zipPath, onProgress);
+    await execFileAsync(
+      'powershell',
+      ['-NoProfile', '-Command', `Expand-Archive -LiteralPath '${zipPath.replace(/'/g, "''")}' -DestinationPath '${destDir.replace(/'/g, "''")}' -Force`],
+      { timeout: 60000, windowsHide: true }
+    );
+    try { fs.unlinkSync(zipPath); } catch {}
+    const exe = findExeRecursive(destDir, ['whisper-cli.exe', 'main.exe']);
+    if (!exe) throw new Error('Downloaded archive did not contain whisper-cli.exe.');
+    return { ok: true, binPath: exe };
+  }
+  if (process.platform === 'darwin') {
+    await execFileAsync('brew', ['install', 'whisper-cpp'], { timeout: 180000 });
+    const check = await checkWhisperCli('/opt/homebrew/bin/whisper-cli');
+    if (check.available) return { ok: true, binPath: check.bin };
+    throw new Error('Installed whisper-cpp via Homebrew, please click Browse to select whisper-cli.');
+  }
+  throw new Error('On Linux, install whisper-cli via your package manager or build whisper.cpp, then click Browse.');
 }
 
 /**
@@ -165,6 +215,7 @@ module.exports = {
   OFFLINE_MODELS,
   getRecommendedOfflineModels,
   downloadOfflineModel,
+  downloadWhisperCli,
   checkWhisperCli,
   transcribeOffline
 };

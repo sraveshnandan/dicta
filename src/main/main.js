@@ -9,7 +9,9 @@ const {
   nativeImage,
   Notification,
   shell,
-  dialog
+  dialog,
+  desktopCapturer,
+  session
 } = require('electron');
 
 // Must run before app.whenReady() so Windows Taskbar & Notification Center show "Dicta" instead of "electron.app.*"
@@ -31,7 +33,7 @@ const {
   verifyApiKey,
   prewarmGroqConnection
 } = require('./groq');
-const { transcribeOffline, downloadOfflineModel, checkWhisperCli, getRecommendedOfflineModels } = require('./offline');
+const { transcribeOffline, downloadOfflineModel, downloadWhisperCli, checkWhisperCli, getRecommendedOfflineModels } = require('./offline');
 let autoUpdater = null;
 try {
   ({ autoUpdater } = require('electron-updater'));
@@ -372,6 +374,20 @@ app.whenReady().then(async () => {
   if (process.platform === 'win32') {
     app.setAppUserModelId('app.dicta.dictation');
   }
+  if (session?.defaultSession?.setDisplayMediaRequestHandler) {
+    session.defaultSession.setDisplayMediaRequestHandler(async (_request, callback) => {
+      try {
+        const sources = await desktopCapturer.getSources({ types: ['screen'] });
+        if (sources && sources[0]) {
+          callback({ video: sources[0], audio: 'loopback' });
+        } else {
+          callback({});
+        }
+      } catch {
+        callback({});
+      }
+    });
+  }
   prewarmGroqConnection();
   await startTriggerServer();
   const initialState = store.load();
@@ -545,8 +561,31 @@ ipcMain.handle('pill:state', async (_, payload) => {
   }
   pillWin.webContents.send('pill:update', {
     ...payload,
-    selectionPreview: payload.status === 'listening' ? activePillSelection : ''
+    selectionPreview: payload.status === 'listening' ? activePillSelection : '',
+    liveText: payload.status === 'listening' ? (payload.liveText || '') : ''
   });
+});
+
+ipcMain.handle('dictation:previewChunk', async (_, { wavBytes, mimeType }) => {
+  const apiKey = store.getApiKey();
+  if (!apiKey || !wavBytes || wavBytes.byteLength < 1000) return { ok: false, text: '' };
+  const cfg = store.state.cfg || {};
+  const pinned = Array.isArray(cfg.pinnedLangs) ? cfg.pinnedLangs : ['en'];
+  const effectiveLang = cfg.lang && cfg.lang.trim() ? cfg.lang.trim() : (pinned.length === 1 ? pinned[0] : '');
+  const dictTerms = (store.state.dict || []).map((d) => (d.to || '').trim()).filter(Boolean);
+  try {
+    const text = await transcribeAudio({
+      wavBuffer: Buffer.from(wavBytes),
+      filename: 'preview.webm',
+      mimeType: mimeType || 'audio/webm',
+      apiKey,
+      language: effectiveLang,
+      promptHint: dictTerms.join(', ').slice(0, 300)
+    });
+    return { ok: true, text: (text || '').trim() };
+  } catch {
+    return { ok: false, text: '' };
+  }
 });
 
 ipcMain.handle('clipboard:write', async (_, text) => {
@@ -580,11 +619,25 @@ ipcMain.handle('app:quit', () => {
 });
 
 ipcMain.handle('offline:status', async (_, binPath) => {
-  const cli = await checkWhisperCli(binPath || store.state.cfg.whisperCppPath || 'whisper-cli');
+  const cli = await checkWhisperCli(binPath || store.state.cfg.whisperCppPath || 'whisper-cli', app.getPath('userData'));
   const modelPath = (store.state.cfg.whisperModelPath || '').trim();
   const modelExists = Boolean(modelPath && fs.existsSync(modelPath));
   const recommendation = getRecommendedOfflineModels();
   return { ...cli, modelPath, modelExists, recommendation };
+});
+
+ipcMain.handle('offline:installCli', async () => {
+  const destDir = path.join(app.getPath('userData'), 'bin');
+  const res = await downloadWhisperCli({
+    destDir,
+    onProgress: (p) => {
+      if (mainWin && !mainWin.isDestroyed()) {
+        mainWin.webContents.send('offline:downloadProgress', p);
+      }
+    }
+  });
+  const nextState = store.save({ cfg: { whisperCppPath: res.binPath } });
+  return { ok: true, binPath: res.binPath, state: nextState };
 });
 
 ipcMain.handle('offline:browse', async (_, kind) => {
@@ -749,7 +802,8 @@ function sendUpdaterStatus(payload) {
 }
 
 if (autoUpdater) {
-  autoUpdater.autoDownload = false;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on('checking-for-update', () => sendUpdaterStatus({ state: 'checking' }));
   autoUpdater.on('update-available', (info) => sendUpdaterStatus({ state: 'available', version: info?.version || '' }));
   autoUpdater.on('update-not-available', (info) => sendUpdaterStatus({ state: 'up-to-date', version: info?.version || '' }));

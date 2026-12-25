@@ -312,6 +312,10 @@
                 <svg class="pi-icon"><use href="#pi-mic-on"></use></svg>
                 Dictate Note
               </button>
+              <button id="noteMeetingBtn" class="btn" type="button" title="Record Mic + System Audio">
+                <svg class="pi-icon"><use href="#pi-speaker-on"></use></svg>
+                Record Meeting
+              </button>
               <button id="noteAudioFileBtn" class="btn" type="button">
                 <svg class="pi-icon"><use href="#pi-upload-up"></use></svg>
                 Transcribe Audio
@@ -598,6 +602,13 @@
               </div>
               <div class="toggle-row">
                 <div>
+                  <strong>Live Rolling Preview While Speaking</strong>
+                  <div class="subtitle" style="margin:0;">Stream partial transcript words into the floating pill while you speak</div>
+                </div>
+                <label class="switch"><input id="livePreviewChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div>
                   <strong>Translate Speech to English</strong>
                   <div class="subtitle" style="margin:0;">Speak in any supported language and paste polished English via Groq Whisper</div>
                 </div>
@@ -697,6 +708,7 @@
                 <label for="whisperCliPathInput">whisper.cpp CLI Binary</label>
                 <div class="inline-form" style="margin-bottom:0;">
                   <input id="whisperCliPathInput" type="text" placeholder="whisper-cli" />
+                  <button id="installCliBtn" type="button" class="btn primary">Install Engine</button>
                   <button id="browseCliBtn" type="button" class="btn">Browse…</button>
                 </div>
               </div>

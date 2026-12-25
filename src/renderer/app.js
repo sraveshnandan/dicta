@@ -374,7 +374,10 @@ async function syncWarmMic() {
   }
 }
 
-async function startRecording(forNote = false) {
+let livePreviewText = '';
+let meetingLoopbackStream = null;
+
+async function startRecording(forNote = false, withSystemAudio = false) {
   if (recording || starting || processing) return;
   const hasKey = Boolean(state?.cfg?.groqKey || platformInfo.hasEnvKey);
   if (!hasKey) {
@@ -386,15 +389,19 @@ async function startRecording(forNote = false) {
   starting = true;
   cancelPendingStart = false;
   noteDictateMode = forNote;
+  livePreviewText = '';
   hideBanner();
   $('talkBtn').classList.add('recording');
   $('talkLbl').textContent = 'Stop';
   if (forNote) {
-    $('noteDictateBtn').textContent = 'Stop Dictating';
-    $('noteDictateBtn').style.background = 'var(--accent)';
-    $('noteDictateBtn').style.borderColor = 'var(--accent)';
+    const btn = withSystemAudio ? $('noteMeetingBtn') : $('noteDictateBtn');
+    if (btn) {
+      btn.textContent = withSystemAudio ? 'Stop Meeting' : 'Stop Dictating';
+      btn.style.background = 'var(--accent)';
+      btn.style.borderColor = 'var(--accent)';
+    }
   }
-  $('stateLbl').textContent = state?.cfg?.whisperMode ? 'Listening (Whisper Mode)…' : 'Listening…';
+  $('stateLbl').textContent = state?.cfg?.whisperMode ? 'Listening (Whisper Mode)…' : (withSystemAudio ? 'Recording Meeting…' : 'Listening…');
   window.voxa.setPillState({ visible: true, status: 'listening', level: 0.1, elapsedSec: 0 });
 
   try {
@@ -410,7 +417,25 @@ async function startRecording(forNote = false) {
     analyser.fftSize = 256;
 
     let recordStream = mediaStream;
-    if (state?.cfg?.whisperMode) {
+    if (withSystemAudio && navigator.mediaDevices?.getDisplayMedia) {
+      try {
+        meetingLoopbackStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+        meetingLoopbackStream.getVideoTracks().forEach((t) => t.stop());
+        const sysAudioTracks = meetingLoopbackStream.getAudioTracks();
+        if (sysAudioTracks.length) {
+          const mixedDest = audioCtx.createMediaStreamDestination();
+          source.connect(mixedDest);
+          const sysSrc = audioCtx.createMediaStreamSource(new MediaStream(sysAudioTracks));
+          sysSrc.connect(mixedDest);
+          source.connect(analyser);
+          sysSrc.connect(analyser);
+          recordStream = mixedDest.stream;
+        }
+      } catch (err) {
+        log(`System audio loopback unavailable (${err.message}); recording mic only.`);
+      }
+    }
+    if (state?.cfg?.whisperMode && recordStream === mediaStream) {
       const gain = audioCtx.createGain();
       gain.gain.value = 3.0;
       const comp = audioCtx.createDynamicsCompressor();
@@ -473,8 +498,35 @@ async function startRecording(forNote = false) {
       }
       const level = Math.min(1, avgLevel * 2.2);
       const elapsedSec = (now - recStartTime) / 1000;
-      window.voxa.setPillState({ visible: true, status: 'listening', level, elapsedSec });
+      window.voxa.setPillState({ visible: true, status: 'listening', level, elapsedSec, liveText: livePreviewText });
     }, 90);
+
+    if (window.__previewTimerId) clearInterval(window.__previewTimerId);
+    let previewInFlight = false;
+    window.__previewTimerId = setInterval(async () => {
+      if (!recording || previewInFlight || !window.voxa.previewDictationChunk) return;
+      if (state?.cfg?.livePreview === false || !recordedBlobs.length) return;
+      previewInFlight = true;
+      try {
+        const snap = new Blob(recordedBlobs, { type: mediaRecorder?.mimeType || 'audio/webm' });
+        if (snap.size < 2500) return;
+        const wavBytes = new Uint8Array(await snap.arrayBuffer());
+        const res = await window.voxa.previewDictationChunk({ wavBytes, mimeType: snap.type || 'audio/webm' });
+        if (recording && res?.ok && res.text) {
+          livePreviewText = res.text;
+          window.voxa.setPillState({
+            visible: true,
+            status: 'listening',
+            level: 0.25,
+            elapsedSec: (performance.now() - recStartTime) / 1000,
+            liveText: livePreviewText
+          });
+        }
+      } catch {
+      } finally {
+        previewInFlight = false;
+      }
+    }, 2400);
     drawLiveWave();
   } catch (err) {
     starting = false;
@@ -496,6 +548,11 @@ function resetMicUI(label = 'Ready') {
   $('noteDictateBtn').textContent = 'Dictate Note';
   $('noteDictateBtn').style.background = '';
   $('noteDictateBtn').style.borderColor = '';
+  if ($('noteMeetingBtn')) {
+    $('noteMeetingBtn').textContent = 'Record Meeting';
+    $('noteMeetingBtn').style.background = '';
+    $('noteMeetingBtn').style.borderColor = '';
+  }
   $('stateLbl').textContent = label;
   window.voxa.setPillState({ visible: false });
 }
@@ -505,6 +562,15 @@ async function cleanupAudio() {
   if (window.__pillTimerId) {
     clearInterval(window.__pillTimerId);
     window.__pillTimerId = null;
+  }
+  if (window.__previewTimerId) {
+    clearInterval(window.__previewTimerId);
+    window.__previewTimerId = null;
+  }
+  livePreviewText = '';
+  if (meetingLoopbackStream) {
+    meetingLoopbackStream.getTracks().forEach((t) => t.stop());
+    meetingLoopbackStream = null;
   }
   if (audioCtx) {
     try { await audioCtx.close(); } catch {}
@@ -1070,6 +1136,7 @@ function renderAll() {
   $('autoToneChk').checked = cfg.autoTone !== false;
   if ($('contextAwareChk')) $('contextAwareChk').checked = cfg.contextAware !== false;
   if ($('voiceEditChk')) $('voiceEditChk').checked = cfg.voiceEditSelected !== false;
+  if ($('livePreviewChk')) $('livePreviewChk').checked = cfg.livePreview !== false;
   if ($('incognitoChk')) $('incognitoChk').checked = Boolean(cfg.incognitoMode);
   if ($('incognitoBadge')) $('incognitoBadge').classList.toggle('hidden', !cfg.incognitoMode);
   if ($('translateEnChk')) $('translateEnChk').checked = Boolean(cfg.translateToEnglish);
@@ -1420,6 +1487,12 @@ async function init() {
 
   $('talkBtn').addEventListener('click', () => toggleRecording(false));
   $('noteDictateBtn').addEventListener('click', () => toggleRecording(true));
+  if ($('noteMeetingBtn')) {
+    $('noteMeetingBtn').addEventListener('click', () => {
+      if (recording) stopRecording();
+      else if (!starting && !processing) startRecording(true, true);
+    });
+  }
 
   $('modeChips').addEventListener('click', async (e) => {
     const chip = e.target.closest('.seg-btn');
@@ -1735,6 +1808,7 @@ async function init() {
   bindChk('autoToneChk', 'autoTone');
   if ($('contextAwareChk')) bindChk('contextAwareChk', 'contextAware');
   if ($('voiceEditChk')) bindChk('voiceEditChk', 'voiceEditSelected');
+  if ($('livePreviewChk')) bindChk('livePreviewChk', 'livePreview');
   if ($('incognitoChk')) {
     $('incognitoChk').addEventListener('change', async (e) => {
       state = await window.voxa.saveState({ cfg: { incognitoMode: e.target.checked } });
@@ -1879,6 +1953,26 @@ async function init() {
       startModelDownload(chosen);
     });
   }
+  if ($('installCliBtn')) {
+    $('installCliBtn').addEventListener('click', async () => {
+      const txt = $('offlineStatusTxt');
+      const wrap = $('offlineDlWrap');
+      if (wrap) wrap.classList.remove('hidden');
+      if (txt) txt.textContent = 'Installing whisper-cli offline engine…';
+      try {
+        const res = await window.voxa.installOfflineCli();
+        if (res?.ok && res.state) {
+          state = res.state;
+          renderAll();
+          refreshOfflineStatus();
+        }
+      } catch (err) {
+        if (txt) txt.textContent = err.message;
+      } finally {
+        if (wrap) setTimeout(() => wrap.classList.add('hidden'), 1500);
+      }
+    });
+  }
 
   let updaterPhase = 'idle';
   if ($('checkUpdateBtn')) {
@@ -1920,6 +2014,8 @@ async function init() {
       txt.textContent = `Update v${p.version} ready to install.`;
       act.textContent = 'Restart & Install';
       act.classList.remove('hidden');
+      showBanner(`Dicta v${p.version} is downloaded and ready to install.`, false, 'Restart & Install');
+      $('bannerAction').onclick = () => window.voxa.installUpdate();
     } else if (p.state === 'error') {
       txt.textContent = p.message || 'Update check failed.';
     }

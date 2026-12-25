@@ -52,7 +52,7 @@ export default function Footer() {
           <div className="footer-socials">
             <a href="https://github.com/sraveshnandan/dicta" target="_blank" rel="noreferrer">GitHub</a>
             <Link href="/docs">Docs</Link>
-            <Link href="/changelog">v1.3.1</Link>
+            <Link href="/changelog">v1.3.2</Link>
           </div>
         </div>
       </div>
