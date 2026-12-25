@@ -42,6 +42,73 @@ async function writeClipboard(text) {
 
 const TERMINAL_APP_RE = /\b(kitty|alacritty|ghostty|wezterm|foot|konsole|gnome-terminal|xfce4-terminal|terminator)\b/i;
 
+let winWorker = null;
+let winWorkerQueue = [];
+
+function getWinWorker() {
+  if (process.platform !== 'win32') return null;
+  if (winWorker && !winWorker.killed) return winWorker;
+  const { spawn } = require('child_process');
+  const script = `
+Add-Type -AssemblyName System.Windows.Forms
+[Console]::Out.WriteLine("READY")
+while ($true) {
+  $line = [Console]::In.ReadLine()
+  if ($null -eq $line) { break }
+  if ($line -eq "PASTE") {
+    [System.Windows.Forms.SendKeys]::SendWait("^v")
+    [Console]::Out.WriteLine("OK")
+  } elseif ($line -eq "COPY") {
+    [System.Windows.Forms.SendKeys]::SendWait("^c")
+    [Console]::Out.WriteLine("OK")
+  }
+}`;
+  const encoded = Buffer.from(script, 'utf16le').toString('base64');
+  winWorker = spawn('powershell', ['-NoProfile', '-NoLogo', '-NonInteractive', '-EncodedCommand', encoded], {
+    windowsHide: true,
+    stdio: ['pipe', 'pipe', 'ignore']
+  });
+  let buf = '';
+  winWorker.stdout.on('data', (chunk) => {
+    buf += chunk.toString('utf8');
+    let nl;
+    while ((nl = buf.indexOf('\n')) !== -1) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (line === 'OK' && winWorkerQueue.length) {
+        const resolve = winWorkerQueue.shift();
+        resolve(true);
+      }
+    }
+  });
+  winWorker.on('exit', () => {
+    winWorker = null;
+    while (winWorkerQueue.length) {
+      const resolve = winWorkerQueue.shift();
+      resolve(false);
+    }
+  });
+  return winWorker;
+}
+
+function sendWinKey(cmd, timeoutMs = 2500) {
+  return new Promise((resolve) => {
+    const w = getWinWorker();
+    if (!w || !w.stdin.writable) return resolve(false);
+    const timer = setTimeout(() => {
+      const idx = winWorkerQueue.indexOf(done);
+      if (idx >= 0) winWorkerQueue.splice(idx, 1);
+      resolve(false);
+    }, timeoutMs);
+    function done(ok) {
+      clearTimeout(timer);
+      resolve(ok);
+    }
+    winWorkerQueue.push(done);
+    w.stdin.write(`${cmd}\n`);
+  });
+}
+
 /**
  * Simulate Ctrl+V (or Ctrl+Shift+V in Linux terminals, Cmd+V on macOS) at the active cursor.
  * Returns { pasted: boolean, method: string, note?: string }
@@ -104,10 +171,12 @@ async function pasteTextAtCursor(text, appContext = null) {
     }
 
     if (process.platform === 'win32') {
+      const fastOk = await sendWinKey('PASTE', 2000);
+      if (fastOk) return { pasted: true, method: 'win32-warm' };
       await execFileAsync(
         'powershell',
         ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^v')"],
-        { timeout: 3000, windowsHide: true }
+        { timeout: 3500, windowsHide: true }
       );
       return { pasted: true, method: 'powershell' };
     }
@@ -182,11 +251,14 @@ async function grabSelectedText() {
         return '';
       }
     } else if (process.platform === 'win32') {
-      await execFileAsync(
-        'powershell',
-        ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^c')"],
-        { timeout: 3500, windowsHide: true }
-      );
+      const fastOk = await sendWinKey('COPY', 2000);
+      if (!fastOk) {
+        await execFileAsync(
+          'powershell',
+          ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('^c')"],
+          { timeout: 3500, windowsHide: true }
+        );
+      }
     } else if (process.platform === 'darwin') {
       await execFileAsync('osascript', ['-e', 'tell application "System Events" to keystroke "c" using command down'], { timeout: 2000 });
     }

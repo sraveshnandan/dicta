@@ -35,6 +35,7 @@ const DEFAULT_STATE = {
     autoTone: true,
     contextAware: true,
     voiceEditSelected: true,
+    livePreview: true,
     incognitoMode: false,
     translateToEnglish: false,
     holdToTalk: false,

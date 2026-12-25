@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('voxa', {
   getOfflineStatus: (binPath) => ipcRenderer.invoke('offline:status', binPath),
   browseOfflineFile: (kind) => ipcRenderer.invoke('offline:browse', kind),
   downloadOfflineModel: (modelId) => ipcRenderer.invoke('offline:downloadModel', modelId),
+  installOfflineCli: () => ipcRenderer.invoke('offline:installCli'),
   onOfflineDownloadProgress: (cb) => {
     const handler = (_, p) => cb(p);
     ipcRenderer.on('offline:downloadProgress', handler);
@@ -25,6 +26,7 @@ contextBridge.exposeInMainWorld('voxa', {
   },
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   processDictation: (payload) => ipcRenderer.invoke('dictation:process', payload),
+  previewDictationChunk: (payload) => ipcRenderer.invoke('dictation:previewChunk', payload),
   summarizeNote: (text) => ipcRenderer.invoke('notes:summarize', text),
   transcribeAudioFile: (payload) => ipcRenderer.invoke('notes:transcribeFile', payload),
   reprocessHistory: (payload) => ipcRenderer.invoke('history:reprocess', payload),

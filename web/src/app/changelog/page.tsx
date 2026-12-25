@@ -14,7 +14,24 @@ export default function ChangelogPage() {
 
         <div className="doc-card" style={{ marginTop: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-            <span className="hero-pill-badge">v1.3.1 — LATEST</span>
+            <span className="hero-pill-badge">v1.3.2 — LATEST</span>
+            <span className="eyebrow">2026-12-25</span>
+          </div>
+          <h3>Live Rolling Preview, Bot-Free Meeting Capture, 1-Click Offline Engine &amp; Warm Windows Paste</h3>
+          <p style={{ marginBottom: '12px' }}>
+            Major speed, offline-readiness, and meeting-capture upgrades across desktop.
+          </p>
+          <ul>
+            <li><strong>Live Rolling Preview While Speaking:</strong> Streams partial Whisper transcripts into the expanded floating pill every ~2.4s before final AI polish and paste.</li>
+            <li><strong>Bot-Free Meeting Capture (Mic + System Audio):</strong> Record both your microphone and system loopback audio directly in <strong>Notes</strong> with zero meeting bots.</li>
+            <li><strong>1-Click Offline Engine Installer:</strong> Auto-downloads and configures <code>whisper-cli</code> alongside hardware-recommended GGML models.</li>
+            <li><strong>Warm Windows Input Worker &amp; Zero-Click Auto-Updates:</strong> Persistent Windows paste/selection worker cuts ~300ms cold-start delay, and updates download automatically in the background with a Restart banner.</li>
+          </ul>
+        </div>
+
+        <div className="doc-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+            <span className="hero-pill-badge">v1.3.1</span>
             <span className="eyebrow">2026-12-25</span>
           </div>
           <h3>Branded Windows Installer, Background Pill Timer &amp; Offline Model Downloader</h3>

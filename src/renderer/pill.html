@@ -181,12 +181,18 @@
       return `${mm}:${ss}`;
     }
 
-    window.voxa.onPillUpdate(({ status, level, elapsedSec, text, meta, selectionPreview }) => {
+    window.voxa.onPillUpdate(({ status, level, elapsedSec, text, meta, selectionPreview, liveText }) => {
       const ctxBox = document.getElementById('pillContext');
       const ctxTxt = document.getElementById('pillContextTxt');
+      const ctxLbl = ctxBox ? ctxBox.querySelector('.pill-context-lbl') : null;
       if (ctxBox && ctxTxt) {
         if (selectionPreview && status === 'listening') {
+          if (ctxLbl) ctxLbl.textContent = 'Highlight & Speak · Context';
           ctxTxt.textContent = `"${selectionPreview}"`;
+          ctxBox.classList.add('visible');
+        } else if (liveText && status === 'listening') {
+          if (ctxLbl) ctxLbl.textContent = 'Live · Whisper';
+          ctxTxt.textContent = liveText;
           ctxBox.classList.add('visible');
         } else {
           ctxBox.classList.remove('visible');
