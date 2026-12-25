@@ -8,11 +8,11 @@
 
   <p>
     Lightweight, open-source voice dictation &amp; AI cleanup for <strong>Linux</strong>, <strong>Windows</strong>, and <strong>macOS</strong>.<br />
-    Powered by <strong>Groq Whisper</strong> (<code>whisper-large-v3-turbo</code>) using your own free API key — zero local GPU bloat, sub-400ms latency, and automatic paste straight at your cursor.
+    Powered by <strong>Groq Whisper</strong> (<code>whisper-large-v3-turbo</code>) using your own free API key: zero local GPU bloat, sub-400ms latency, and automatic paste straight at your cursor.
   </p>
 
   <p>
-    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.3.0-ff5a3d?style=flat-square" alt="Release v1.3.0" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
+    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.3.1-ff5a3d?style=flat-square" alt="Release v1.3.1" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
   </p>
 
   <p>
@@ -61,16 +61,16 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 
 | Platform | Installer / Package | Notes |
 | :--- | :--- | :--- |
-| **Linux (x64)** | `Dicta-1.3.0.AppImage` · `dicta_1.3.0_amd64.deb` | Wayland (**Hyprland** / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
-| **Windows (x64)** | `Dicta.Setup.1.3.0.exe` | One-click NSIS installer with global hotkey &amp; `SendInput` paste |
-| **macOS (Apple Silicon)** | `Dicta-1.3.0-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
+| **Linux (x64)** | `Dicta-1.3.1.AppImage` · `dicta_1.3.1_amd64.deb` | Wayland (**Hyprland** / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
+| **Windows (x64)** | `Dicta.Setup.1.3.1.exe` | Multi-step NSIS installer, custom install directory &amp; `SendInput` paste |
+| **macOS (Apple Silicon)** | `Dicta-1.3.1-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
 
 ---
 
 ## ✨ Why Dicta?
 
 - **⚡ Sub-400ms Cloud Speed, Zero Local Bloat:** Captures lightweight 16kHz mono audio in memory and streams directly to **Groq LPU** (`whisper-large-v3-turbo`), returning cleaned text without eating gigabytes of RAM or GPU VRAM.
-- **🧠 Screen Context &amp; Highlight-to-Edit:** Reads highlighted screen text and active window titles in parallel with Whisper—expands the floating pill to preview your selection and lets you speak edit commands (*"make this shorter"*, *"fix grammar"*) in place.
+- **🧠 Screen Context &amp; Highlight-to-Edit:** Reads highlighted screen text and active window titles in parallel with Whisper, expands the floating pill to preview your selection, and lets you speak edit commands (*"make this shorter"*, *"fix grammar"*) in place.
 - **🎧 Drag-and-Drop Audio Transcription:** Drop `.mp3`, `.wav`, `.m4a`, `.webm`, `.ogg`, or `.flac` files directly into **Notes** for full Groq Whisper transcription and one-click AI Summary &amp; Action Items.
 - **🌐 1-Click Translate Speech to English:** Speak in any supported language and paste polished English directly via Groq Whisper `/audio/translations`.
 - **🎛️ Custom Modes &amp; App Rules:** Build reusable custom prompts and automatically match them to specific apps (e.g., GitHub, Slack, Gmail).

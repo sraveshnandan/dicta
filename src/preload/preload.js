@@ -14,6 +14,15 @@ contextBridge.exposeInMainWorld('voxa', {
   getPlatformCaps: () => ipcRenderer.invoke('platform:caps'),
   verifyGroqKey: (key) => ipcRenderer.invoke('groq:verify', key),
   openDataDir: () => ipcRenderer.invoke('app:openDataDir'),
+  quitApp: () => ipcRenderer.invoke('app:quit'),
+  getOfflineStatus: (binPath) => ipcRenderer.invoke('offline:status', binPath),
+  browseOfflineFile: (kind) => ipcRenderer.invoke('offline:browse', kind),
+  downloadOfflineModel: (modelId) => ipcRenderer.invoke('offline:downloadModel', modelId),
+  onOfflineDownloadProgress: (cb) => {
+    const handler = (_, p) => cb(p);
+    ipcRenderer.on('offline:downloadProgress', handler);
+    return () => ipcRenderer.removeListener('offline:downloadProgress', handler);
+  },
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   processDictation: (payload) => ipcRenderer.invoke('dictation:process', payload),
   summarizeNote: (text) => ipcRenderer.invoke('notes:summarize', text),
