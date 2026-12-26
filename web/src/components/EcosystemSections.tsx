@@ -394,6 +394,77 @@ export function FaqSection() {
   );
 }
 
+export function ProductScreenshotsSection() {
+  const shots = [
+    {
+      src: '/screenshots/app-home-dark.png',
+      title: 'Apple Glass Workspace',
+      caption: 'Real-time speaking pace, Groq & Local engine status, and 28,800s/day quota tracker.',
+    },
+    {
+      src: '/screenshots/app-style-architect.png',
+      title: 'Prompt Architect & Voice Actions',
+      caption: 'Structured coding-agent prompts, 1-click browser-tab presets, and spoken webhook triggers.',
+    },
+    {
+      src: '/screenshots/app-pill-glass.png',
+      title: 'Live Filler-Word Removal Pill',
+      caption: 'Word-by-word streaming with sweeping strikethrough and collapse animation on spoken fillers.',
+    },
+    {
+      src: '/screenshots/app-home-light.png',
+      title: 'Warm Light & Responsive Snap UI',
+      caption: 'Adapts cleanly from full desktop to quarter-screen Windows snap layouts.',
+    },
+  ];
+  return (
+    <section className="section">
+      <div className="container">
+        <div className="section-head center">
+          <div className="eyebrow">INSIDE DICTA v1.3.4</div>
+          <h2 className="h2">Built for speed, clarity, and zero friction</h2>
+          <p className="lead">
+            Fresh captures of the desktop app in dark Apple Glass, light mode, and live floating dictation.
+          </p>
+        </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+            gap: 18,
+            marginTop: 28,
+          }}
+        >
+          {shots.map((s) => (
+            <div
+              key={s.src}
+              className="doc-card"
+              style={{ margin: 0, padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}
+            >
+              <img
+                src={s.src}
+                alt={s.title}
+                style={{
+                  width: '100%',
+                  height: 210,
+                  objectFit: 'cover',
+                  objectPosition: 'top center',
+                  borderRadius: 10,
+                  border: '1px solid var(--border)',
+                }}
+              />
+              <div>
+                <div style={{ fontWeight: 650, fontSize: 14 }}>{s.title}</div>
+                <div style={{ fontSize: 12.5, opacity: 0.78, marginTop: 2 }}>{s.caption}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function BottomCtaSection() {
   return (
     <section id="download" className="section">

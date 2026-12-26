@@ -14,7 +14,24 @@ export default function ChangelogPage() {
 
         <div className="doc-card" style={{ marginTop: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-            <span className="hero-pill-badge">v1.3.3 - LATEST</span>
+            <span className="hero-pill-badge">v1.3.4 - LATEST</span>
+            <span className="eyebrow">2026-12-26</span>
+          </div>
+          <h3>Apple Glass Pill, Animated Filler-Word Removal, Local-First Setup &amp; Zero-Loss Reliability</h3>
+          <p style={{ marginBottom: '12px' }}>
+            Smoother real-time transcription, Apple frosted glass visuals, and resilient cloud/offline failover.
+          </p>
+          <ul>
+            <li><strong>Apple Glass Floating Pill &amp; Blended Scrollbars:</strong> Added frosted glass blur, specular top-edge highlights, ambient shadows, native OS typography, and ultra-thin translucent scrollbars across the app.</li>
+            <li><strong>Word-by-Word Streaming &amp; Filler-Word Removal:</strong> Live partial transcripts stream word-by-word with a sweeping strikethrough and collapse animation on spoken filler words (<code>um</code>, <code>uh</code>, <code>basically</code>, etc.).</li>
+            <li><strong>Zero-Loss Groq Reliability:</strong> Added HTTP <code>429</code>/<code>5xx</code> retries, automatic <code>whisper-large-v3-turbo</code> to <code>whisper-large-v3</code> fallback, full offline rescue, actionable pill errors, and <strong>Retry Audio</strong> recovery.</li>
+            <li><strong>Local-First Onboarding &amp; Pre-Warmed Latency:</strong> Setup Wizard now lets users install a local offline model in one click with no API key required, plus background TLS/model pre-warming on recording start and <code>1.2s</code> silence auto-stop.</li>
+          </ul>
+        </div>
+
+        <div className="doc-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+            <span className="hero-pill-badge">v1.3.3</span>
             <span className="eyebrow">2026-12-26</span>
           </div>
           <h3>Prompt Architect, Voice Actions, Browser-Tab Rules &amp; Responsive Quarter-Screen UI</h3>

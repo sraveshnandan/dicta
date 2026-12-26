@@ -12,6 +12,7 @@ import {
   LogoStrip,
   IntegrationsSection,
   StatsImpactSection,
+  ProductScreenshotsSection,
   TestimonialsSection,
   FaqSection,
   BottomCtaSection,
@@ -31,8 +32,8 @@ export default function HomePage() {
 
           <div className="container hero-inner">
             <Link href="/changelog" className="hero-pill">
-              <span className="hero-pill-badge">New</span>
-              <span>Always-Warm Mic &amp; Whisper Mode</span>
+              <span className="hero-pill-badge">v1.3.4</span>
+              <span>Apple Glass Pill, Local-First Setup &amp; Prompt Architect</span>
             </Link>
 
             <h1 className="hero-title">
@@ -44,7 +45,7 @@ export default function HomePage() {
             </h1>
 
             <p className="hero-subtitle">
-              Dicta brings instant Groq Whisper transcription, AI cleanup, and active-app tone matching into one lightweight desktop bar—so you speak naturally and paste polished text at your cursor.
+              Dicta brings instant Groq Whisper transcription, local offline fallback, AI cleanup, and Prompt Architect into one lightweight Apple Glass desktop bar so you speak naturally and paste polished text at your cursor.
             </p>
 
             <div className="hero-cta-row">
@@ -68,6 +69,7 @@ export default function HomePage() {
         <SetupStepsSection />
         <IntegrationsSection />
         <StatsImpactSection />
+        <ProductScreenshotsSection />
         <TestimonialsSection />
         <FaqSection />
         <BottomCtaSection />

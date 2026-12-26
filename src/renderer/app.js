@@ -62,10 +62,13 @@ function log(msg) {
   box.textContent = `[${ts}] ${msg}\n` + box.textContent.split('\n').slice(0, 60).join('\n');
 }
 
-function showBanner(text, isError = false, actionLabel = 'Settings') {
+let bannerActionHandler = null;
+
+function showBanner(text, isError = false, actionLabel = 'Settings', onAction = null) {
   const b = $('banner');
   $('bannerText').textContent = text;
   $('bannerAction').textContent = actionLabel;
+  bannerActionHandler = typeof onAction === 'function' ? onAction : null;
   b.classList.toggle('error', isError);
   b.classList.remove('hidden');
 }
@@ -295,7 +298,7 @@ function drawLiveWave() {
     heardSpeech &&
     !noteDictateMode &&
     now - recStartTime > 1500 &&
-    now - lastSpeechAt > 1800
+    now - lastSpeechAt > 1200
   ) {
     stopRecording();
     return;
@@ -305,7 +308,7 @@ function drawLiveWave() {
     lastPillPush = now;
     const level = Math.min(1, avgLevel * 2.2);
     const elapsedSec = (now - recStartTime) / 1000;
-    window.voxa.setPillState({ visible: true, status: 'listening', level, elapsedSec });
+    window.voxa.setPillState({ visible: true, status: 'listening', level, elapsedSec, liveText: livePreviewText });
   }
 
   rafId = requestAnimationFrame(drawLiveWave);
@@ -380,8 +383,9 @@ let meetingLoopbackStream = null;
 async function startRecording(forNote = false, withSystemAudio = false) {
   if (recording || starting || processing) return;
   const hasKey = Boolean(state?.cfg?.groqKey || platformInfo.hasEnvKey);
-  if (!hasKey) {
-    showBanner('Add your Groq API key in Settings before dictating.', false, 'Open Settings');
+  const hasLocal = Boolean(state?.cfg?.offlineFallback && state?.cfg?.whisperModelPath);
+  if (!hasKey && !hasLocal) {
+    showBanner('Add your Groq API key or enable a local offline model in Settings before dictating.', false, 'Open Settings');
     switchView('settings');
     return;
   }
@@ -390,6 +394,7 @@ async function startRecording(forNote = false, withSystemAudio = false) {
   cancelPendingStart = false;
   noteDictateMode = forNote;
   livePreviewText = '';
+  if (hasKey) window.voxa.prewarm?.();
   hideBanner();
   $('talkBtn').classList.add('recording');
   $('talkLbl').textContent = 'Stop';
@@ -491,7 +496,7 @@ async function startRecording(forNote = false, withSystemAudio = false) {
         heardSpeech &&
         !noteDictateMode &&
         now - recStartTime > 1500 &&
-        now - lastSpeechAt > 1800
+        now - lastSpeechAt > 1200
       ) {
         stopRecording();
         return;
@@ -503,10 +508,13 @@ async function startRecording(forNote = false, withSystemAudio = false) {
 
     if (window.__previewTimerId) clearInterval(window.__previewTimerId);
     let previewInFlight = false;
+    let previewCount = 0;
+    let previewPaused = false;
     window.__previewTimerId = setInterval(async () => {
-      if (!recording || previewInFlight || !window.voxa.previewDictationChunk) return;
-      if (state?.cfg?.livePreview === false || !recordedBlobs.length) return;
+      if (!recording || previewInFlight || previewPaused || !window.voxa.previewDictationChunk) return;
+      if (state?.cfg?.livePreview === false || !recordedBlobs.length || previewCount >= 7) return;
       previewInFlight = true;
+      previewCount += 1;
       try {
         const snap = new Blob(recordedBlobs, { type: mediaRecorder?.mimeType || 'audio/webm' });
         if (snap.size < 2500) return;
@@ -521,12 +529,14 @@ async function startRecording(forNote = false, withSystemAudio = false) {
             elapsedSec: (performance.now() - recStartTime) / 1000,
             liveText: livePreviewText
           });
+        } else if (res && res.ok === false && res.rateLimited) {
+          previewPaused = true;
         }
       } catch {
       } finally {
         previewInFlight = false;
       }
-    }, 2400);
+    }, 2800);
     drawLiveWave();
   } catch (err) {
     starting = false;
@@ -619,7 +629,23 @@ async function stopRecording() {
 
   const wavBytes = new Uint8Array(await blob.arrayBuffer());
   log(`Uploading audio: duration=${durationSec.toFixed(2)}s, webmBytes=${wavBytes.byteLength}`);
+  await processCapturedAudio({ wavBytes, filename: 'audio.webm', mimeType: 'audio/webm', durationSec });
+}
 
+function formatPillError(msg = '') {
+  const m = String(msg || '');
+  if (/Missing Groq API key/i.test(m)) return 'Add Groq key';
+  if (/\(401\)|invalid_api_key|unauthorized/i.test(m)) return 'Invalid API key';
+  if (/\(429\)|rate.?limit/i.test(m)) return 'Rate limit - wait';
+  if (/Network error|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONNRESET/i.test(m)) return 'No internet';
+  if (/\(413\)|too large/i.test(m)) return 'Audio too large';
+  return 'Groq error';
+}
+
+let lastFailedAudio = null;
+
+async function processCapturedAudio(audioPayload) {
+  const { wavBytes, filename, mimeType, durationSec } = audioPayload;
   processing = true;
   $('talkBtn').classList.add('processing');
   $('talkLbl').textContent = 'Writing…';
@@ -629,11 +655,12 @@ async function stopRecording() {
   try {
     const res = await window.voxa.processDictation({
       wavBytes,
-      filename: 'audio.webm',
-      mimeType: 'audio/webm',
+      filename,
+      mimeType,
       durationSec
     });
 
+    lastFailedAudio = null;
     if (res.empty) {
       $('stateLbl').textContent = 'No speech detected';
       if (res.reason) log(res.reason);
@@ -666,16 +693,22 @@ async function stopRecording() {
         log(`Timings: Whisper ${res.timings.whisperMs}ms · LLM ${res.timings.llmMs}ms · Paste ${res.timings.pasteMs}ms · Total ${res.timings.totalMs}ms${pasteInfo}`);
       }
       if (res.cleanupWarning) {
-        log(`AI Polish fallback: ${res.cleanupWarning}`);
+        log(`Fallback note: ${res.cleanupWarning}`);
       }
       renderAll();
     }
   } catch (err) {
+    lastFailedAudio = audioPayload;
+    const pillMsg = formatPillError(err.message);
     log(`Processing error: ${err.message}`);
-    showBanner(err.message, true);
-    $('stateLbl').textContent = 'Error';
-    window.voxa.setPillState({ visible: true, status: 'error', text: 'Groq error' });
-    setTimeout(() => window.voxa.setPillState({ visible: false }), 2200);
+    showBanner(`${err.message} (Your ${durationSec.toFixed(1)}s recording is saved - click Retry)`, true, 'Retry Audio', () => {
+      if (!lastFailedAudio || processing) return;
+      hideBanner();
+      processCapturedAudio(lastFailedAudio);
+    });
+    $('stateLbl').textContent = pillMsg;
+    window.voxa.setPillState({ visible: true, status: 'error', text: pillMsg });
+    setTimeout(() => window.voxa.setPillState({ visible: false }), 2600);
   } finally {
     processing = false;
     $('talkBtn').classList.remove('processing');
@@ -711,10 +744,12 @@ function renderHome() {
   $('sideKeys').innerHTML = `<span>Press</span> ${renderKeycaps(hk)}`;
 
   const hasKey = Boolean(cfg.groqKey || platformInfo.hasEnvKey);
-  $('topStatusPill').className = `status-pill ${hasKey ? '' : 'warn'}`;
-  $('topStatusPill').innerHTML = `<span class="dot ${hasKey ? 'ok' : 'warn'}"></span> ${hasKey ? 'GROQ READY' : 'KEY NEEDED'}`;
-  $('engineBadge').className = `status-pill ${hasKey ? '' : 'warn'}`;
-  $('engineBadge').innerHTML = `<span class="dot ${hasKey ? 'ok' : 'warn'}"></span> ${hasKey ? 'READY' : 'SETUP'}`;
+  const hasLocal = Boolean(cfg.offlineFallback && cfg.whisperModelPath);
+  const isReady = hasKey || hasLocal;
+  $('topStatusPill').className = `status-pill ${isReady ? '' : 'warn'}`;
+  $('topStatusPill').innerHTML = `<span class="dot ${isReady ? 'ok' : 'warn'}"></span> ${hasKey ? 'GROQ READY' : (hasLocal ? 'LOCAL READY' : 'SETUP NEEDED')}`;
+  $('engineBadge').className = `status-pill ${isReady ? '' : 'warn'}`;
+  $('engineBadge').innerHTML = `<span class="dot ${isReady ? 'ok' : 'warn'}"></span> ${hasKey ? 'READY' : (hasLocal ? 'LOCAL' : 'SETUP')}`;
 
   const totalWords = hist.reduce((s, h) => s + (h.words || 0), 0);
   const totalSec = hist.reduce((s, h) => s + (h.durationSec || 0), 0);
@@ -1121,8 +1156,9 @@ function renderAll() {
   applyTheme(cfg.theme || 'system');
 
   const hasKey = Boolean(cfg.groqKey || platformInfo.hasEnvKey);
-  $('keyDot').className = `dot ${hasKey ? 'ok' : 'warn'}`;
-  $('keyStatus').textContent = hasKey ? 'Ready to dictate' : 'Key needed';
+  const hasLocal = Boolean(cfg.offlineFallback && cfg.whisperModelPath);
+  $('keyDot').className = `dot ${(hasKey || hasLocal) ? 'ok' : 'warn'}`;
+  $('keyStatus').textContent = hasKey ? 'Ready to dictate' : (hasLocal ? 'Ready (Local)' : 'Setup needed');
 
   document.querySelectorAll('#modeChips .seg-btn').forEach((c) => {
     c.classList.toggle('active', c.dataset.mode === cfg.mode);
@@ -1310,20 +1346,30 @@ function renderWizard() {
       state = await window.voxa.saveState({ cfg: { micId: e.target.value } });
     };
   } else if (wizardStep === 2) {
+    const hasLocalReady = Boolean(state.cfg?.offlineFallback && state.cfg?.whisperModelPath);
     body.innerHTML = `
       <div>
-        <h1 style="margin-bottom:8px;">Connect Groq API</h1>
-        <p class="subtitle">Your key is encrypted locally and used for Whisper STT + AI Polish.</p>
-        <div class="card" style="margin-top:20px;">
-          <div class="field">
-            <label for="wizKey">Groq API Key</label>
-            <div class="inline-form">
+        <h1 style="margin-bottom:8px;">Connect Groq or Local Engine</h1>
+        <p class="subtitle">Use a free Groq API key for sub-400ms cloud speed, or install the local offline model if you prefer to skip the API key for now.</p>
+        <div class="card" style="margin-top:14px;">
+          <div class="field" style="margin-bottom:10px;">
+            <label for="wizKey">Option 1: Groq Cloud API Key (Optional)</label>
+            <div class="inline-form" style="margin-bottom:6px;">
               <input id="wizKey" type="password" value="${escapeHtml(state.cfg.groqKey || '')}" placeholder="gsk_..." />
               <button id="wizVerify" class="btn primary" type="button">Verify</button>
             </div>
-            <div id="wizKeyMsg" class="subtitle"></div>
+            <div id="wizKeyMsg" class="subtitle" style="margin:0;"></div>
           </div>
           <button id="wizGetKey" class="btn" type="button">Get a free key at console.groq.com</button>
+        </div>
+        <div class="card" style="margin-top:10px;">
+          <div style="font-weight:600;font-size:13px;margin-bottom:4px;">Option 2: Set Up Locally (No API Key Needed)</div>
+          <p class="subtitle" style="margin:0 0 10px;">Downloads <code>whisper-cli</code> + a hardware-matched local Whisper model so dictation works immediately offline.</p>
+          <div class="inline-form" style="margin-bottom:6px;">
+            <select id="wizOfflineModel"></select>
+            <button id="wizSetupLocalBtn" class="btn primary" type="button">${hasLocalReady ? 'Reinstall Local Model' : 'Install Local Engine & Model'}</button>
+          </div>
+          <div id="wizLocalMsg" class="subtitle" style="margin:0;">${hasLocalReady ? 'Local offline engine is ready ✓' : ''}</div>
         </div>
       </div>
     `;
@@ -1333,6 +1379,42 @@ function renderWizard() {
       state = await window.voxa.saveState({ cfg: { groqKey: k } });
       const res = await window.voxa.verifyGroqKey(k);
       $('wizKeyMsg').textContent = res.ok ? `Valid ✓ (${res.chatModelsCount} chat models + Whisper)` : res.error;
+      renderAll();
+    };
+    window.voxa.getRecommendedOfflineModels?.().then((models) => {
+      const sel = $('wizOfflineModel');
+      if (!sel || !Array.isArray(models)) return;
+      sel.innerHTML = models.map((m) =>
+        `<option value="${escapeHtml(m.key)}" ${m.recommended ? 'selected' : ''}>${escapeHtml(m.label)} (${m.sizeMB} MB)${m.recommended ? ' - Recommended' : ''}</option>`
+      ).join('');
+    }).catch(() => {});
+    $('wizSetupLocalBtn').onclick = async () => {
+      const btn = $('wizSetupLocalBtn');
+      const msg = $('wizLocalMsg');
+      const modelKey = $('wizOfflineModel')?.value || 'base.en';
+      btn.disabled = true;
+      try {
+        const cliStatus = await window.voxa.checkOfflineCli?.();
+        if (!cliStatus?.ok) {
+          msg.textContent = 'Installing whisper-cli offline engine…';
+          const cliRes = await window.voxa.installOfflineCli();
+          if (cliRes?.state) state = cliRes.state;
+        }
+        msg.textContent = `Downloading ${modelKey} model…`;
+        const dlRes = await window.voxa.downloadOfflineModel(modelKey);
+        if (dlRes?.ok && dlRes.state) {
+          state = await window.voxa.saveState({ cfg: { offlineFallback: true } });
+          msg.textContent = `Local model ${modelKey} installed and enabled ✓`;
+          btn.textContent = 'Installed ✓';
+          renderAll();
+        } else {
+          msg.textContent = dlRes?.error || 'Download failed. You can retry anytime in Settings.';
+        }
+      } catch (err) {
+        msg.textContent = err.message || 'Local setup failed.';
+      } finally {
+        btn.disabled = false;
+      }
     };
   } else if (wizardStep === 3) {
     const hk = state.cfg.shortcuts?.dictate || 'CommandOrControl+Shift+Space';
@@ -1525,7 +1607,13 @@ async function init() {
   }
   $('viewAllHistBtn').addEventListener('click', () => switchView('history'));
   $('tryNotesBtn').addEventListener('click', () => switchView('notes'));
-  $('bannerAction').addEventListener('click', () => switchView('settings'));
+  $('bannerAction').addEventListener('click', () => {
+    if (bannerActionHandler) {
+      bannerActionHandler();
+    } else {
+      switchView('settings');
+    }
+  });
   $('bannerClose').addEventListener('click', hideBanner);
 
   $('talkBtn').addEventListener('click', () => toggleRecording(false));
@@ -1861,12 +1949,39 @@ async function init() {
   $('aboutProfileBtn')?.addEventListener('click', () => window.voxa.openExternal('https://github.com/sraveshnandan'));
 
   $('openWizardBtn').addEventListener('click', openWizard);
-  $('wizBackBtn').addEventListener('click', () => { if (wizardStep > 0) { wizardStep--; renderWizard(); } });
+  let wizWarnedNoEngine = false;
+  $('wizBackBtn').addEventListener('click', () => {
+    wizWarnedNoEngine = false;
+    if (wizardStep > 0) { wizardStep--; renderWizard(); }
+  });
   $('wizSkipBtn').addEventListener('click', async () => {
+    const hasEngine = Boolean(state?.cfg?.groqKey || platformInfo.hasEnvKey || (state?.cfg?.offlineFallback && state?.cfg?.whisperModelPath));
+    if (!hasEngine && wizardStep !== 2) {
+      wizardStep = 2;
+      renderWizard();
+      const msg = $('wizLocalMsg');
+      if (msg) msg.textContent = 'No Groq key found. Install the local offline model here so dictation works right away, or click Skip again.';
+      return;
+    }
     state = await window.voxa.saveState({ cfg: { onboarded: true } });
     $('wizardBackdrop').classList.add('hidden');
+    renderAll();
   });
   $('wizNextBtn').addEventListener('click', async () => {
+    if (wizardStep === 2) {
+      const typedKey = $('wizKey')?.value?.trim() || '';
+      if (typedKey && typedKey !== state?.cfg?.groqKey) {
+        state = await window.voxa.saveState({ cfg: { groqKey: typedKey } });
+      }
+      const hasEngine = Boolean(state?.cfg?.groqKey || platformInfo.hasEnvKey || (state?.cfg?.offlineFallback && state?.cfg?.whisperModelPath));
+      if (!hasEngine && !wizWarnedNoEngine) {
+        wizWarnedNoEngine = true;
+        const msg = $('wizLocalMsg');
+        if (msg) msg.textContent = 'No Groq key entered. Click "Install Local Engine & Model" so dictation works offline right away, or click Continue again to set up later.';
+        return;
+      }
+    }
+    wizWarnedNoEngine = false;
     if (wizardStep < 5) {
       wizardStep++;
       renderWizard();

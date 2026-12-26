@@ -3,9 +3,6 @@
 <head>
   <meta charset="utf-8" />
   <title>Dicta Bar</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -13,7 +10,8 @@
       height: 100%;
       background: transparent;
       overflow: hidden;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
       user-select: none;
     }
     .bar-wrap {
@@ -27,18 +25,39 @@
       padding: 4px;
     }
     .pill-context {
-      width: 100%;
-      max-width: 408px;
-      border-radius: 12px;
-      background: rgba(24, 24, 23, 0.96);
-      border: 1px solid #2e2e2c;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
-      padding: 7px 12px;
-      display: none;
+      width: min(100%, 408px);
+      border-radius: 15px;
+      background: linear-gradient(180deg, rgba(36, 36, 38, 0.84) 0%, rgba(20, 20, 22, 0.88) 100%);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 0 solid rgba(255, 255, 255, 0.14);
+      box-shadow:
+        0 18px 42px rgba(0, 0, 0, 0.42),
+        0 2px 8px rgba(0, 0, 0, 0.24),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      padding: 0 14px;
+      display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 3px;
+      max-height: 0;
+      opacity: 0;
+      transform: translateY(6px) scale(0.97);
+      overflow: hidden;
+      pointer-events: none;
+      transition:
+        opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        max-height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        padding 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-width 200ms ease;
     }
-    .pill-context.visible { display: flex; }
+    .pill-context.visible {
+      max-height: 86px;
+      padding: 8px 13px;
+      border-width: 1px;
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
     .pill-context-lbl {
       font-family: 'JetBrains Mono', ui-monospace, monospace;
       font-size: 9.5px;
@@ -48,20 +67,99 @@
       color: #e85535;
     }
     .pill-context-txt {
-      font-size: 11.5px;
-      color: #e5e5e0;
+      font-size: 13px;
+      font-weight: 450;
+      letter-spacing: -0.01em;
+      line-height: 1.45;
+      color: rgba(245, 245, 247, 0.94);
+      max-height: 58px;
+      overflow-y: auto;
+      scrollbar-width: none;
+      word-break: break-word;
+    }
+    .stream-word {
+      display: inline;
+      animation: wordFadeIn 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes wordFadeIn {
+      from { opacity: 0; filter: blur(2px); }
+      to { opacity: 1; filter: blur(0); }
+    }
+    .pill-context-txt::-webkit-scrollbar { display: none; }
+    .pill-context-txt.has-overflow {
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 100%);
+    }
+    .filler-word {
+      position: relative;
+      display: inline-block;
+      vertical-align: baseline;
       white-space: nowrap;
       overflow: hidden;
-      text-overflow: ellipsis;
+      max-width: 96px;
+      color: rgba(245, 245, 247, 0.56);
+      margin: 0 2px;
+      animation: fillerRemove 1100ms cubic-bezier(0.22, 1, 0.36, 1) 260ms forwards;
+    }
+    .filler-word::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 54%;
+      height: 1.5px;
+      background: rgba(245, 245, 247, 0.72);
+      transform-origin: left center;
+      transform: scaleX(0);
+      animation: fillerStrikeLine 380ms cubic-bezier(0.22, 1, 0.36, 1) 260ms forwards;
+    }
+    @keyframes fillerStrikeLine {
+      0% { transform: scaleX(0); }
+      100% { transform: scaleX(1); }
+    }
+    @keyframes fillerRemove {
+      0% {
+        color: rgba(245, 245, 247, 0.58);
+        opacity: 1;
+        max-width: 96px;
+        margin: 0 2px;
+      }
+      45% {
+        color: rgba(245, 245, 247, 0.42);
+        opacity: 0.75;
+        max-width: 96px;
+        margin: 0 2px;
+      }
+      100% {
+        color: rgba(245, 245, 247, 0);
+        opacity: 0;
+        max-width: 0;
+        margin: 0;
+      }
+    }
+    .filler-word.settled {
+      animation: none;
+      max-width: 0;
+      opacity: 0;
+      margin: 0;
+    }
+    .filler-word.settled::after {
+      animation: none;
+      transform: scaleX(1);
     }
     .pill {
       height: 42px;
       min-width: 184px;
-      max-width: 288px;
+      max-width: calc(100vw - 8px);
       border-radius: 999px;
-      background: #1a1a19;
-      border: 1px solid #2e2e2c;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34), 0 1px 3px rgba(0, 0, 0, 0.22);
+      background: linear-gradient(180deg, rgba(36, 36, 38, 0.86) 0%, rgba(20, 20, 22, 0.9) 100%);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow:
+        0 18px 42px rgba(0, 0, 0, 0.42),
+        0 2px 8px rgba(0, 0, 0, 0.24),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
       display: inline-flex;
       align-items: center;
       padding: 0 12px 0 6px;
@@ -103,7 +201,7 @@
       height: 4px;
       border-radius: 999px;
       background: #f5f5f3;
-      transition: height 55ms linear;
+      transition: height 95ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .timer {
       font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -181,21 +279,104 @@
       return `${mm}:${ss}`;
     }
 
+    function escHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    const FILLER_RE = /^(um+|uh+|ah+|er+|erm+|hmm+|basically|literally)[.,!?]*$/i;
+
+    let settledFillerCount = 0;
+    let streamTargetWords = [];
+    let streamShownCount = 0;
+    let streamTimerId = null;
+
+    function buildStreamHtml(words, settledCount) {
+      let fillerIdx = 0;
+      const html = words.map((w, i) => {
+        const isFiller = FILLER_RE.test(w);
+        if (isFiller) {
+          const core = escHtml(w.replace(/[.,!?]+$/, ''));
+          const cls = fillerIdx < settledFillerCount ? 'filler-word settled' : 'filler-word';
+          fillerIdx += 1;
+          return `<span class="${cls}">${core}</span>`;
+        }
+        const safe = escHtml(w);
+        return i >= settledCount ? `<span class="stream-word">${safe}</span>` : safe;
+      }).join(' ');
+      settledFillerCount = fillerIdx;
+      return html;
+    }
+
+    function stopStreamLoop() {
+      if (streamTimerId) {
+        clearTimeout(streamTimerId);
+        streamTimerId = null;
+      }
+      streamTargetWords = [];
+      streamShownCount = 0;
+      settledFillerCount = 0;
+    }
+
+    function pumpWordStream(ctxTxt) {
+      if (streamShownCount >= streamTargetWords.length) {
+        streamTimerId = null;
+        return;
+      }
+      const prevSettled = streamShownCount;
+      streamShownCount += 1;
+      const slice = streamTargetWords.slice(0, streamShownCount);
+      ctxTxt.innerHTML = buildStreamHtml(slice, prevSettled);
+      const hasOverflow = ctxTxt.scrollHeight > ctxTxt.clientHeight + 2;
+      ctxTxt.classList.toggle('has-overflow', hasOverflow);
+      ctxTxt.scrollTop = ctxTxt.scrollHeight;
+
+      const backlog = streamTargetWords.length - streamShownCount;
+      const delay = backlog > 8 ? 28 : 55;
+      streamTimerId = setTimeout(() => pumpWordStream(ctxTxt), delay);
+    }
+
+    let lastRenderedLive = '';
+
     window.voxa.onPillUpdate(({ status, level, elapsedSec, text, meta, selectionPreview, liveText }) => {
       const ctxBox = document.getElementById('pillContext');
       const ctxTxt = document.getElementById('pillContextTxt');
       const ctxLbl = ctxBox ? ctxBox.querySelector('.pill-context-lbl') : null;
       if (ctxBox && ctxTxt) {
-        if (selectionPreview && status === 'listening') {
+        if (liveText && status === 'listening') {
+          const selTag = selectionPreview
+            ? `Highlight & Speak · "${selectionPreview.slice(0, 26)}${selectionPreview.length > 26 ? '…' : ''}"`
+            : 'Live · Whisper';
+          if (ctxLbl) ctxLbl.textContent = selTag;
+          if (liveText !== lastRenderedLive) {
+            lastRenderedLive = liveText;
+            const nextWords = liveText.trim().split(/\s+/).filter(Boolean);
+            // Keep already-shown prefix smooth if Whisper only revised/extended the tail
+            let common = 0;
+            while (
+              common < streamShownCount &&
+              common < nextWords.length &&
+              nextWords[common].toLowerCase() === (streamTargetWords[common] || '').toLowerCase()
+            ) {
+              common += 1;
+            }
+            streamTargetWords = nextWords;
+            streamShownCount = common;
+            if (!streamTimerId) pumpWordStream(ctxTxt);
+          }
+          ctxBox.classList.add('visible');
+        } else if (selectionPreview && status === 'listening') {
           if (ctxLbl) ctxLbl.textContent = 'Highlight & Speak · Context';
+          stopStreamLoop();
           ctxTxt.textContent = `"${selectionPreview}"`;
+          ctxTxt.classList.remove('has-overflow');
           ctxBox.classList.add('visible');
-        } else if (liveText && status === 'listening') {
-          if (ctxLbl) ctxLbl.textContent = 'Live · Whisper';
-          ctxTxt.textContent = liveText;
-          ctxBox.classList.add('visible');
+          lastRenderedLive = '';
         } else {
           ctxBox.classList.remove('visible');
+          lastRenderedLive = '';
+          stopStreamLoop();
         }
       }
       pill.className = 'pill';

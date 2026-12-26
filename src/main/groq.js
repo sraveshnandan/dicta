@@ -7,7 +7,7 @@ const GROQ_PREFIX = '/openai/v1';
 // Persistent TLS keep-alive agent eliminates repeated handshake latency (~150-300ms per call)
 const keepAliveAgent = new https.Agent({
   keepAlive: true,
-  maxSockets: 4,
+  maxSockets: 6,
   keepAliveMsecs: 30000
 });
 
@@ -79,7 +79,13 @@ async function httpsRequestWithRetry(opts, retries = 1) {
   let lastErr = null;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      return await httpsRequestOnce(opts);
+      const res = await httpsRequestOnce(opts);
+      const retryableHttp = res && (res.status === 429 || (res.status >= 500 && res.status < 600));
+      if (retryableHttp && attempt < retries) {
+        await new Promise((r) => setTimeout(r, 850 * (attempt + 1)));
+        continue;
+      }
+      return res;
     } catch (err) {
       lastErr = err;
       const transient = err && (err.code === 'ECONNRESET' || err.code === 'EPIPE' || err.code === 'ETIMEDOUT' || err.code === 'EAI_AGAIN');
@@ -163,36 +169,46 @@ async function transcribeAudio({ wavBuffer, filename, mimeType, apiKey, language
     throw new Error('Missing Groq API key. Add it in Settings.');
   }
 
-  const { boundary, body } = buildMultipartWav({
-    wavBuffer,
-    filename: filename || 'audio.wav',
-    mimeType: mimeType || 'audio/wav',
-    fields: {
-      model: 'whisper-large-v3-turbo',
-      response_format: 'text',
-      temperature: '0',
-      language: language ? language.trim() : '',
-      prompt: promptHint ? promptHint.trim().slice(0, 400) : ''
+  const whisperModels = ['whisper-large-v3-turbo', 'whisper-large-v3'];
+  let lastStatusErr = null;
+  for (let i = 0; i < whisperModels.length; i++) {
+    const { boundary, body } = buildMultipartWav({
+      wavBuffer,
+      filename: filename || 'audio.wav',
+      mimeType: mimeType || 'audio/wav',
+      fields: {
+        model: whisperModels[i],
+        response_format: 'text',
+        temperature: '0',
+        language: language ? language.trim() : '',
+        prompt: promptHint ? promptHint.trim().slice(0, 400) : ''
+      }
+    });
+
+    const res = await httpsRequestWithRetry({
+      method: 'POST',
+      path: '/audio/transcriptions',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': `multipart/form-data; boundary=${boundary}`,
+        'Content-Length': body.length
+      },
+      body,
+      timeoutMs: 15000
+    });
+
+    if (res.status >= 200 && res.status < 300) {
+      return res.body.trim();
     }
-  });
 
-  const res = await httpsRequestWithRetry({
-    method: 'POST',
-    path: '/audio/transcriptions',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': `multipart/form-data; boundary=${boundary}`,
-      'Content-Length': body.length
-    },
-    body,
-    timeoutMs: 15000
-  });
-
-  if (res.status < 200 || res.status >= 300) {
-    throw new Error(`Groq Whisper error (${res.status}): ${res.body || res.statusMessage}`);
+    lastStatusErr = new Error(`Groq Whisper error (${res.status}): ${res.body || res.statusMessage}`);
+    const canFallbackModel = (res.status === 429 || res.status >= 500) && i < whisperModels.length - 1;
+    if (!canFallbackModel) {
+      throw lastStatusErr;
+    }
   }
 
-  return res.body.trim();
+  throw lastStatusErr || new Error('Groq Whisper error');
 }
 
 /**
@@ -395,8 +411,12 @@ async function verifyApiKey(apiKey) {
   }
 }
 
-function prewarmGroqConnection() {
-  httpsRequestOnce({ method: 'HEAD', path: '/models', headers: {}, timeoutMs: 3000 }).catch(() => {});
+function prewarmGroqConnection(apiKey) {
+  if (apiKey) {
+    getAvailableChatModels(apiKey, false).catch(() => {});
+  } else {
+    httpsRequestOnce({ method: 'HEAD', path: '/models', headers: {}, timeoutMs: 3000 }).catch(() => {});
+  }
 }
 
 /**

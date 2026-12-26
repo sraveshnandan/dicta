@@ -12,7 +12,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.3.3-ff5a3d?style=flat-square" alt="Release v1.3.3" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
+    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.3.4-ff5a3d?style=flat-square" alt="Release v1.3.4" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
   </p>
 
   <p>
@@ -29,8 +29,8 @@
 ---
 
 <div align="center">
-  <img src="assets/screenshots/app-home-dark.png" alt="Dicta Desktop App — Dark Mode" width="840" />
-  <p><em>Dicta Desktop App — Real-time dictation, speaking pace, Groq engine status, and 28,800s/day free audio quota tracker.</em></p>
+  <img src="assets/screenshots/app-home-dark.png" alt="Dicta Desktop App Dark Mode" width="840" />
+  <p><em>Dicta Desktop App - Apple Glass surfaces, real-time dictation, speaking pace, Groq engine status, and 28,800s/day free audio quota tracker.</em></p>
 </div>
 
 ---
@@ -38,18 +38,21 @@
 ## 📸 Screenshots
 
 <details open>
-<summary><strong>Explore Light Mode, Word-Level Diff Inspector, Settings &amp; Landing Page</strong></summary>
+<summary><strong>Explore the Apple Glass Pill, Prompt Architect &amp; Voice Actions, Light Mode, and Diff Inspector</strong></summary>
 <br />
 <div align="center">
-  <img src="assets/screenshots/app-history-diff.png" alt="Word-Level Diff Inspector" width="800" />
-  <p><em>History &amp; Diff Inspector — Compare Cleaned, Raw, and Word-Level Changes with "Why This Result" explanations.</em></p>
+  <img src="assets/screenshots/app-pill-glass.png" alt="Floating Glass Pill with Live Filler Removal" width="440" />
+  <p><em>Apple Glass Floating Pill - Word-by-word live streaming with sweeping strikethrough &amp; collapse animation on spoken filler words.</em></p>
   <br />
-  <img src="assets/screenshots/app-home-light.png" alt="Dicta Desktop App — Light Mode" width="48%" />
+  <img src="assets/screenshots/app-style-architect.png" alt="Prompt Architect and Voice Actions" width="800" />
+  <p><em>Style &amp; Automation - Prompt Architect for coding agents, 1-click Browser-Tab presets, and Voice Actions &amp; Webhooks.</em></p>
+  <br />
+  <img src="assets/screenshots/app-history-diff.png" alt="Word-Level Diff Inspector" width="800" />
+  <p><em>History &amp; Diff Inspector - Compare Cleaned, Raw, and Word-Level Changes with "Why This Result" explanations.</em></p>
+  <br />
+  <img src="assets/screenshots/app-home-light.png" alt="Dicta Desktop App Light Mode" width="48%" />
   <img src="assets/screenshots/app-settings.png" alt="Dicta Settings" width="48%" />
   <p><em>Left: Warm Light Mode · Right: Always-Warm Mic, Whisper Mode, Active-App Tone Matching &amp; Theme controls.</em></p>
-  <br />
-  <img src="assets/screenshots/landing-hero.png" alt="Dicta Landing Website" width="800" />
-  <p><em>Promotional Next.js Website (<code>web/</code>) — Interactive product stage, pixel-mosaic glow, and 5 accent themes.</em></p>
 </div>
 </details>
 
@@ -61,9 +64,9 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 
 | Platform | Installer / Package | Notes |
 | :--- | :--- | :--- |
-| **Linux (x64)** | `Dicta-1.3.3.AppImage` · `dicta_1.3.3_amd64.deb` | Wayland (**Hyprland** / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
-| **Windows (x64)** | `Dicta.Setup.1.3.3.exe` | Multi-step NSIS installer, custom install directory &amp; warm Win32 paste |
-| **macOS (Apple Silicon)** | `Dicta-1.3.3-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
+| **Linux (x64)** | `Dicta-1.3.4.AppImage` · `dicta_1.3.4_amd64.deb` | Wayland (**Hyprland** / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
+| **Windows (x64)** | `Dicta.Setup.1.3.4.exe` | Multi-step NSIS installer, custom install directory &amp; warm Win32 paste |
+| **macOS (Apple Silicon)** | `Dicta-1.3.4-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
 
 ---
 
