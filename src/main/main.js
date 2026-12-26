@@ -34,6 +34,7 @@ const {
   prewarmGroqConnection
 } = require('./groq');
 const { transcribeOffline, downloadOfflineModel, downloadWhisperCli, checkWhisperCli, getRecommendedOfflineModels } = require('./offline');
+const { matchVoiceAction, executeVoiceAction } = require('./actions');
 let autoUpdater = null;
 try {
   ({ autoUpdater } = require('electron-updater'));
@@ -738,7 +739,10 @@ ipcMain.handle('history:reprocess', async (_, { id, mode }) => {
         customPrompt: state.cfg.customPrompt,
         dictTerms,
         apiKey,
-        isCommand: false
+        isCommand: false,
+        pinnedLangs: state.cfg.pinnedLangs,
+        codeSwitchPreserve: state.cfg.codeSwitchPreserve !== false,
+        styleMemory: state.cfg.adaptiveStyle !== false ? (state.styleMemory || []) : []
       });
   const updated = {
     ...item,
@@ -748,7 +752,13 @@ ipcMain.handle('history:reprocess', async (_, { id, mode }) => {
   };
   const nextHist = [...state.hist];
   nextHist[idx] = updated;
-  const nextState = store.save({ hist: nextHist });
+  const savePatch = { hist: nextHist };
+  if (state.cfg.adaptiveStyle !== false && mode && mode !== item.mode && mode !== 'raw') {
+    const rule = `Prefer ${mode} formatting${item.appName ? ` in ${item.appName}` : ''}`;
+    const existing = (state.styleMemory || []).filter((s) => (s.rule || s) !== rule);
+    savePatch.styleMemory = [{ rule, ts: Date.now() }, ...existing].slice(0, 20);
+  }
+  const nextState = store.save(savePatch);
   return { ok: true, entry: updated, state: nextState };
 });
 
@@ -767,7 +777,9 @@ ipcMain.handle('backup:export', async () => {
     cfg: safeCfg,
     dict: store.state.dict || [],
     snips: store.state.snips || [],
-    customModes: store.state.customModes || []
+    customModes: store.state.customModes || [],
+    voiceActions: store.state.voiceActions || [],
+    styleMemory: store.state.styleMemory || []
   };
   await fs.promises.writeFile(filePath, JSON.stringify(payload, null, 2), 'utf8');
   return { ok: true, filePath };
@@ -791,6 +803,8 @@ ipcMain.handle('backup:import', async () => {
   if (Array.isArray(parsed.dict)) partial.dict = parsed.dict;
   if (Array.isArray(parsed.snips)) partial.snips = parsed.snips;
   if (Array.isArray(parsed.customModes)) partial.customModes = parsed.customModes;
+  if (Array.isArray(parsed.voiceActions)) partial.voiceActions = parsed.voiceActions;
+  if (Array.isArray(parsed.styleMemory)) partial.styleMemory = parsed.styleMemory;
   const nextState = store.save(partial);
   return { ok: true, state: nextState };
 });
@@ -932,9 +946,12 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
   let finalText = '';
   let isCommand = false;
   let isVoiceEdit = false;
+  let isVoiceAction = false;
+  let matchedActionName = '';
   let pressEnter = false;
   let cleanupWarning = null;
   const tLlm = Date.now();
+  const actionMatch = !wakeMatch ? matchVoiceAction(rawTranscript, state.voiceActions) : null;
 
   if (wakeMatch) {
     isCommand = true;
@@ -964,6 +981,39 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
       cleanupWarning = err.message;
       finalText = rawTranscript.trim();
     }
+  } else if (actionMatch) {
+    isVoiceAction = true;
+    matchedActionName = actionMatch.action.trigger;
+    let actionText = applyDictionary(actionMatch.payloadText, state.dict);
+    actionText = applySnippets(actionText, state.snips);
+    if (!usedOffline && cfg.aiClean && actionText) {
+      try {
+        actionText = await runCleanupLLM({
+          text: actionText,
+          mode: 'clean',
+          dictTerms,
+          apiKey,
+          isCommand: false,
+          appContext: appCtx,
+          pinnedLangs: cfg.pinnedLangs,
+          codeSwitchPreserve: cfg.codeSwitchPreserve !== false,
+          styleMemory: cfg.adaptiveStyle !== false ? (state.styleMemory || []) : []
+        });
+      } catch (err) {
+        cleanupWarning = err.message;
+      }
+    }
+    finalText = actionText;
+    try {
+      await executeVoiceAction(actionMatch.action, {
+        text: finalText,
+        raw: rawTranscript,
+        appName: appCtx.appName || '',
+        ts: Date.now()
+      });
+    } catch (err) {
+      cleanupWarning = `Voice Action (${matchedActionName}) failed: ${err.message}`;
+    }
   } else {
     const cmd = extractVoiceCommands(rawTranscript);
     pressEnter = cmd.pressEnter;
@@ -987,7 +1037,10 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
           apiKey,
           isCommand: false,
           appContext: appCtx,
-          surroundingText
+          surroundingText,
+          pinnedLangs: cfg.pinnedLangs,
+          codeSwitchPreserve: cfg.codeSwitchPreserve !== false,
+          styleMemory: cfg.adaptiveStyle !== false ? (state.styleMemory || []) : []
         });
         working = applyDictionary(working, state.dict);
       } catch (err) {
@@ -1004,7 +1057,7 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
   const entry = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     ts: Date.now(),
-    mode: isCommand ? 'command' : (isVoiceEdit ? 'voice-edit' : inferredMode),
+    mode: isCommand ? 'command' : (isVoiceEdit ? 'voice-edit' : (isVoiceAction ? 'action' : inferredMode)),
     appName: appCtx.appName || '',
     raw: rawTranscript,
     text: finalText,
@@ -1022,8 +1075,8 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
 
   // 4. Copy / Auto-Paste (+ optional Restore Previous Clipboard)
   const tPaste = Date.now();
-  let pasteResult = { pasted: false, method: 'none' };
-  if (finalText) {
+  let pasteResult = { pasted: false, method: isVoiceAction ? 'voice-action' : 'none' };
+  if (finalText && !isVoiceAction) {
     if (cfg.autoPaste) {
       const shouldRestore = cfg.restoreClipboard !== false;
       const prevClip = shouldRestore ? await readClipboard() : '';

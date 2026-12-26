@@ -14,7 +14,24 @@ export default function ChangelogPage() {
 
         <div className="doc-card" style={{ marginTop: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-            <span className="hero-pill-badge">v1.3.2 — LATEST</span>
+            <span className="hero-pill-badge">v1.3.3 - LATEST</span>
+            <span className="eyebrow">2026-12-26</span>
+          </div>
+          <h3>Prompt Architect, Voice Actions, Browser-Tab Rules &amp; Responsive Quarter-Screen UI</h3>
+          <p style={{ marginBottom: '12px' }}>
+            Major workflow automation, multilingual intelligence, and responsive layout polish across every window size.
+          </p>
+          <ul>
+            <li><strong>Prompt Architect Mode:</strong> New <strong>Architect</strong> style mode turns spoken engineering ideas into structured prompts (Goal, Context, Constraints) for coding agents like Cursor, Claude Code, and T3 Code.</li>
+            <li><strong>Voice Actions &amp; Webhooks:</strong> Configure spoken trigger prefixes (e.g. <code>Log task: ...</code>) to append to Markdown files, POST JSON to webhooks, or execute local scripts.</li>
+            <li><strong>Browser-Tab Rules, Code-Switching &amp; Adaptive Style Memory:</strong> Added 1-click presets (GitHub PR, Gmail, Linear, Slack/Discord), bilingual code-switching preservation for 2+ pinned languages, and automatic style learning from History mode switches.</li>
+            <li><strong>Responsive Snap Layout &amp; Search Bar Fix:</strong> Fixed search icon padding overlap in History, Dictionary, and Snippets, and polished all views and modals for quarter-screen (<code>360x520</code>), half-screen, and short-height Windows snap layouts.</li>
+          </ul>
+        </div>
+
+        <div className="doc-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+            <span className="hero-pill-badge">v1.3.2</span>
             <span className="eyebrow">2026-12-25</span>
           </div>
           <h3>Live Rolling Preview, Bot-Free Meeting Capture, 1-Click Offline Engine &amp; Warm Windows Paste</h3>

@@ -16,6 +16,7 @@ const MODE_PROMPTS = {
   raw: '',
   email: 'Rewrite this voice dictation as a clear, polite, well-structured email. Fix grammar, punctuation, and filler words, and organize into concise paragraphs. Return ONLY the email body (and subject if explicitly dictated), with no commentary.',
   code: 'Clean up this voice dictation for a developer/technical context. Preserve technical terms, file paths, symbol names, CLI commands, and camelCase/snake_case identifiers accurately. Remove filler words and fix punctuation. Return ONLY the final text.',
+  architect: 'Transform this spoken engineering thought into a clear, structured prompt for an AI coding agent (such as Cursor, Claude Code, or T3 Code). Organize into concise sections only when applicable: Goal, Context (referencing any symbols, files, or errors mentioned or in screen context), and Constraints/Acceptance Criteria. Preserve exact technical identifiers, file paths, and CLI commands. Return ONLY the structured prompt, with no conversational filler.',
   notes: 'Convert this voice dictation into concise, well-organized bulleted notes. Remove filler words and keep key facts, action items, and numbers intact. Return ONLY the formatted notes.'
 };
 
@@ -233,7 +234,17 @@ async function translateAudioToEnglish({ wavBuffer, filename, mimeType, apiKey, 
   return res.body.trim();
 }
 
-function buildCleanupSystemPrompt({ mode, customPrompt, dictTerms, text, appContext, surroundingText }) {
+function buildCleanupSystemPrompt({
+  mode,
+  customPrompt,
+  dictTerms,
+  text,
+  appContext,
+  surroundingText,
+  pinnedLangs,
+  codeSwitchPreserve = true,
+  styleMemory
+}) {
   const basePrompt = mode === 'custom'
     ? (customPrompt && customPrompt.trim()) || MODE_PROMPTS.clean
     : (MODE_PROMPTS[mode] || MODE_PROMPTS.clean);
@@ -241,28 +252,50 @@ function buildCleanupSystemPrompt({ mode, customPrompt, dictTerms, text, appCont
     ? `\nPrefer these exact spellings when relevant: ${dictTerms.join(', ')}.`
     : '';
   const appNote = appContext && (appContext.appName || appContext.title)
-    ? `\nActive app context: ${[appContext.appName, appContext.title].filter(Boolean).join(' — ').slice(0, 140)}.`
+    ? `\nActive app context: ${[appContext.appName, appContext.title].filter(Boolean).join(' - ').slice(0, 140)}.`
     : '';
   const screenNote = surroundingText && surroundingText.trim()
     ? `\nHighlighted screen text for spelling/context reference only (do not repeat unless dictated): ${surroundingText.trim().slice(0, 350)}`
     : '';
+  const langNote = codeSwitchPreserve !== false && Array.isArray(pinnedLangs) && pinnedLangs.length > 1
+    ? `\nPreserve bilingual code-switching naturally across these pinned languages (${pinnedLangs.join(', ')}): keep mixed-language phrases, technical English terms, and native words in their spoken language without translating them.`
+    : '';
+  const styleRules = Array.isArray(styleMemory)
+    ? styleMemory.slice(0, 5).map((s) => (typeof s === 'string' ? s : s?.rule)).filter(Boolean)
+    : [];
+  const styleNote = styleRules.length
+    ? `\nLearned user style preferences: ${styleRules.join('; ')}.`
+    : '';
   const tokenNote = /\[\[(NP|NL)\]\]/.test(text || '')
     ? '\nPreserve [[NP]] and [[NL]] markers verbatim.'
     : '';
-  return `${basePrompt}${dictNote}${appNote}${screenNote}${tokenNote}`;
+  return `${basePrompt}${dictNote}${appNote}${screenNote}${langNote}${styleNote}${tokenNote}`;
 }
 
 /**
  * Clean up dictated text or execute a voice command using the user's available Groq chat models.
  */
-async function runCleanupLLM({ text, mode, customPrompt, dictTerms, apiKey, selectedText, isCommand, appContext, surroundingText }) {
+async function runCleanupLLM({
+  text,
+  mode,
+  customPrompt,
+  dictTerms,
+  apiKey,
+  selectedText,
+  isCommand,
+  appContext,
+  surroundingText,
+  pinnedLangs,
+  codeSwitchPreserve,
+  styleMemory
+}) {
   if (!apiKey) {
     throw new Error('Missing Groq API key. Add it in Settings.');
   }
 
   let systemPrompt;
   let userContent;
-  const heavy = isCommand || mode === 'email' || mode === 'custom';
+  const heavy = isCommand || mode === 'email' || mode === 'custom' || mode === 'architect';
 
   if (isCommand) {
     systemPrompt =
@@ -271,7 +304,17 @@ async function runCleanupLLM({ text, mode, customPrompt, dictTerms, apiKey, sele
       ? `Instruction: ${text}\n\nSelected text:\n${selectedText}`
       : `Instruction: ${text}`;
   } else {
-    systemPrompt = buildCleanupSystemPrompt({ mode, customPrompt, dictTerms, text, appContext, surroundingText });
+    systemPrompt = buildCleanupSystemPrompt({
+      mode,
+      customPrompt,
+      dictTerms,
+      text,
+      appContext,
+      surroundingText,
+      pinnedLangs,
+      codeSwitchPreserve,
+      styleMemory
+    });
     userContent = text;
   }
 
