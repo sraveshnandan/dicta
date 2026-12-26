@@ -38,6 +38,8 @@ const DEFAULT_STATE = {
     livePreview: true,
     incognitoMode: false,
     translateToEnglish: false,
+    codeSwitchPreserve: true,
+    adaptiveStyle: true,
     holdToTalk: false,
     offlineFallback: false,
     whisperCppPath: 'whisper-cli',
@@ -51,6 +53,8 @@ const DEFAULT_STATE = {
   dict: [],
   snips: [],
   customModes: [],
+  voiceActions: [],
+  styleMemory: [],
   use: []
 };
 
@@ -94,6 +98,8 @@ class Store {
         dict: Array.isArray(parsed.dict) ? parsed.dict : [],
         snips: Array.isArray(parsed.snips) ? parsed.snips : [],
         customModes: Array.isArray(parsed.customModes) ? parsed.customModes : [],
+        voiceActions: Array.isArray(parsed.voiceActions) ? parsed.voiceActions : [],
+        styleMemory: Array.isArray(parsed.styleMemory) ? parsed.styleMemory.slice(0, 20) : [],
         use: Array.isArray(parsed.use) ? parsed.use : []
       };
 
@@ -131,6 +137,8 @@ class Store {
       if (Array.isArray(partial.dict)) this.state.dict = partial.dict;
       if (Array.isArray(partial.snips)) this.state.snips = partial.snips;
       if (Array.isArray(partial.customModes)) this.state.customModes = partial.customModes;
+      if (Array.isArray(partial.voiceActions)) this.state.voiceActions = partial.voiceActions;
+      if (Array.isArray(partial.styleMemory)) this.state.styleMemory = partial.styleMemory.slice(0, 20);
       if (Array.isArray(partial.use)) this.state.use = partial.use;
     }
 

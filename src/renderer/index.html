@@ -437,6 +437,7 @@
                 <button class="seg-btn" data-mode="raw">Raw</button>
                 <button class="seg-btn" data-mode="email">Email</button>
                 <button class="seg-btn" data-mode="code">Code</button>
+                <button class="seg-btn" data-mode="architect">Architect</button>
                 <button class="seg-btn" data-mode="notes">Notes</button>
                 <button class="seg-btn" data-mode="custom">Custom</button>
               </div>
@@ -453,12 +454,18 @@
 
           <div class="card">
             <div class="card-header">
-              <span class="card-title">Custom Modes &amp; App Rules</span>
+              <span class="card-title">Custom Modes &amp; Browser-Tab Rules</span>
             </div>
-            <p class="subtitle" style="margin:0 0 12px;">Create reusable modes or match an app name (e.g. <code>slack</code>, <code>code</code>, <code>gmail</code>) automatically.</p>
+            <p class="subtitle" style="margin:0 0 10px;">Create reusable modes or match an app name or browser tab title (e.g. <code>github</code>, <code>gmail</code>, <code>linear</code>) automatically.</p>
+            <div id="customModePresets" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+              <button type="button" class="btn" style="height:28px;padding:0 10px;font-size:12px;" data-preset="github">+ GitHub PR</button>
+              <button type="button" class="btn" style="height:28px;padding:0 10px;font-size:12px;" data-preset="gmail">+ Gmail</button>
+              <button type="button" class="btn" style="height:28px;padding:0 10px;font-size:12px;" data-preset="linear">+ Linear</button>
+              <button type="button" class="btn" style="height:28px;padding:0 10px;font-size:12px;" data-preset="slack">+ Slack / Discord</button>
+            </div>
             <div class="inline-form" style="margin-bottom:8px;">
               <input id="customModeName" type="text" placeholder="Mode name (e.g. PR Review)" />
-              <input id="customModeApp" type="text" placeholder="App match (optional, e.g. github)" />
+              <input id="customModeApp" type="text" placeholder="App or tab match (optional, e.g. github)" />
             </div>
             <div class="field" style="margin-bottom:10px;">
               <textarea id="customModePrompt" placeholder="Instruction (e.g. Format as a concise PR review comment with bullet points.)"></textarea>
@@ -470,6 +477,29 @@
               </button>
             </div>
             <div id="customModeList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Voice Actions &amp; Webhooks</span>
+            </div>
+            <p class="subtitle" style="margin:0 0 12px;">Start any dictation with a spoken trigger (e.g. <code>Log task: ...</code>) to append to a Markdown file, POST to a webhook, or run a local script.</p>
+            <div class="inline-form" style="margin-bottom:8px;">
+              <input id="voiceActionTrigger" type="text" placeholder="Spoken trigger (e.g. Log task)" />
+              <select id="voiceActionType" style="max-width:170px;">
+                <option value="append-file">Append to File</option>
+                <option value="webhook">Webhook POST</option>
+                <option value="shell">Local Command</option>
+              </select>
+            </div>
+            <div class="inline-form" style="margin-bottom:12px;">
+              <input id="voiceActionTarget" type="text" placeholder="File path (~/notes/tasks.md), https://... URL, or command" />
+              <button id="addVoiceActionBtn" type="button" class="btn primary">
+                <svg class="pi-icon"><use href="#pi-plus-default"></use></svg>
+                Add Action
+              </button>
+            </div>
+            <div id="voiceActionList"></div>
           </div>
         </section>
 
@@ -613,6 +643,24 @@
                   <div class="subtitle" style="margin:0;">Speak in any supported language and paste polished English via Groq Whisper</div>
                 </div>
                 <label class="switch"><input id="translateEnChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Bilingual Code-Switching Preservation</strong>
+                  <div class="subtitle" style="margin:0;">Keep mixed-language phrases across 2+ pinned languages without forced translation</div>
+                </div>
+                <label class="switch"><input id="codeSwitchChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="toggle-row">
+                <div>
+                  <strong>Adaptive Style Memory</strong>
+                  <div class="subtitle" style="margin:0;">Learn formatting preferences from History mode switches and apply them automatically</div>
+                </div>
+                <label class="switch"><input id="adaptiveStyleChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div id="styleMemoryWrap" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                <div id="styleMemoryList" class="subtitle" style="margin:0;">No learned style rules yet.</div>
+                <button id="clearStyleMemoryBtn" type="button" class="btn" style="height:28px;padding:0 10px;font-size:12px;">Clear Memory</button>
               </div>
             </div>
 

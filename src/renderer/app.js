@@ -1140,6 +1140,8 @@ function renderAll() {
   if ($('incognitoChk')) $('incognitoChk').checked = Boolean(cfg.incognitoMode);
   if ($('incognitoBadge')) $('incognitoBadge').classList.toggle('hidden', !cfg.incognitoMode);
   if ($('translateEnChk')) $('translateEnChk').checked = Boolean(cfg.translateToEnglish);
+  if ($('codeSwitchChk')) $('codeSwitchChk').checked = cfg.codeSwitchPreserve !== false;
+  if ($('adaptiveStyleChk')) $('adaptiveStyleChk').checked = cfg.adaptiveStyle !== false;
   $('whisperModeChk').checked = Boolean(cfg.whisperMode);
   $('warmMicChk').checked = Boolean(cfg.warmMic);
   $('autoPasteChk').checked = cfg.autoPaste !== false;
@@ -1172,6 +1174,8 @@ function renderAll() {
   renderShortcuts();
   renderLanguages();
   renderCustomModes();
+  renderVoiceActions();
+  renderStyleMemory();
 }
 
 function renderCustomModes() {
@@ -1208,6 +1212,45 @@ function renderCustomModes() {
     };
     box.appendChild(row);
   }
+}
+
+function renderVoiceActions() {
+  const box = $('voiceActionList');
+  if (!box || !state) return;
+  const actions = Array.isArray(state.voiceActions) ? state.voiceActions : [];
+  if (!actions.length) {
+    box.innerHTML = '<div class="empty-state">No voice actions yet. Add a spoken trigger above to append notes or trigger webhooks.</div>';
+    return;
+  }
+  box.innerHTML = '';
+  for (const a of actions) {
+    const row = document.createElement('div');
+    row.className = 'recent-item';
+    const typeLabel = a.type === 'webhook' ? 'Webhook' : (a.type === 'shell' ? 'Command' : 'Append File');
+    row.innerHTML = `
+      <div class="recent-body">
+        <div class="recent-text">${escapeHtml(a.trigger)} <span class="badge" style="margin-left:6px;">${typeLabel}</span></div>
+        <div class="recent-meta">${escapeHtml(a.target)}</div>
+      </div>
+      <button class="btn danger" style="height:28px;padding:0 10px;font-size:12px;">Delete</button>
+    `;
+    row.querySelector('button').onclick = async () => {
+      state = await window.voxa.saveState({ voiceActions: actions.filter((x) => x.id !== a.id) });
+      renderAll();
+    };
+    box.appendChild(row);
+  }
+}
+
+function renderStyleMemory() {
+  const box = $('styleMemoryList');
+  if (!box || !state) return;
+  const rules = Array.isArray(state.styleMemory) ? state.styleMemory : [];
+  if (!rules.length) {
+    box.textContent = 'No learned style rules yet. Switch modes in History to teach Dicta your preferences.';
+    return;
+  }
+  box.innerHTML = rules.slice(0, 5).map((r) => `<span class="badge" style="margin-right:6px;">${escapeHtml(r.rule || String(r))}</span>`).join('');
 }
 
 /* Setup Wizard (06 / 06) */
@@ -1621,6 +1664,24 @@ async function init() {
     });
   }
 
+  const CUSTOM_MODE_PRESETS = {
+    github: { name: 'GitHub PR Review', appMatch: 'github', prompt: 'Format as a concise GitHub PR review comment with clear bullet points and inline code backticks.' },
+    gmail: { name: 'Gmail Executive', appMatch: 'gmail', prompt: 'Rewrite as a crisp, polite email with a clear greeting and concise action-oriented paragraphs.' },
+    linear: { name: 'Linear Issue', appMatch: 'linear', prompt: 'Format as a structured Linear ticket with Summary, Steps or Context, and Acceptance Criteria bullets.' },
+    slack: { name: 'Slack / Discord', appMatch: 'slack', prompt: 'Keep it natural, friendly, and concise for team chat with zero formal fluff.' }
+  };
+
+  document.querySelectorAll('#customModePresets [data-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const p = CUSTOM_MODE_PRESETS[btn.dataset.preset];
+      if (!p) return;
+      $('customModeName').value = p.name;
+      $('customModeApp').value = p.appMatch;
+      $('customModePrompt').value = p.prompt;
+      $('customModeName').focus();
+    });
+  });
+
   $('addCustomModeBtn').addEventListener('click', async () => {
     const name = $('customModeName').value.trim();
     const prompt = $('customModePrompt').value.trim();
@@ -1636,6 +1697,23 @@ async function init() {
     state = await window.voxa.saveState({ customModes: next });
     renderAll();
   });
+
+  if ($('addVoiceActionBtn')) {
+    $('addVoiceActionBtn').addEventListener('click', async () => {
+      const trigger = $('voiceActionTrigger').value.trim();
+      const type = $('voiceActionType').value || 'append-file';
+      const target = $('voiceActionTarget').value.trim();
+      if (!trigger || !target) return;
+      const next = [
+        ...(state.voiceActions || []),
+        { id: `va-${Date.now()}`, trigger, type, target, enabled: true }
+      ];
+      $('voiceActionTrigger').value = '';
+      $('voiceActionTarget').value = '';
+      state = await window.voxa.saveState({ voiceActions: next });
+      renderAll();
+    });
+  }
 
   $('customPromptInput').addEventListener('change', async (e) => {
     state = await window.voxa.saveState({ cfg: { customPrompt: e.target.value } });
@@ -1819,6 +1897,14 @@ async function init() {
     $('translateEnChk').addEventListener('change', async (e) => {
       state = await window.voxa.saveState({ cfg: { translateToEnglish: e.target.checked } });
       renderHome();
+    });
+  }
+  if ($('codeSwitchChk')) bindChk('codeSwitchChk', 'codeSwitchPreserve');
+  if ($('adaptiveStyleChk')) bindChk('adaptiveStyleChk', 'adaptiveStyle');
+  if ($('clearStyleMemoryBtn')) {
+    $('clearStyleMemoryBtn').addEventListener('click', async () => {
+      state = await window.voxa.saveState({ styleMemory: [] });
+      renderAll();
     });
   }
   bindChk('whisperModeChk', 'whisperMode');

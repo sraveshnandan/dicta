@@ -12,7 +12,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.3.2-ff5a3d?style=flat-square" alt="Release v1.3.2" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
+    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.3.3-ff5a3d?style=flat-square" alt="Release v1.3.3" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
   </p>
 
   <p>
@@ -61,9 +61,9 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 
 | Platform | Installer / Package | Notes |
 | :--- | :--- | :--- |
-| **Linux (x64)** | `Dicta-1.3.2.AppImage` · `dicta_1.3.2_amd64.deb` | Wayland (**Hyprland** / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
-| **Windows (x64)** | `Dicta.Setup.1.3.2.exe` | Multi-step NSIS installer, custom install directory &amp; warm Win32 paste |
-| **macOS (Apple Silicon)** | `Dicta-1.3.2-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
+| **Linux (x64)** | `Dicta-1.3.3.AppImage` · `dicta_1.3.3_amd64.deb` | Wayland (**Hyprland** / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
+| **Windows (x64)** | `Dicta.Setup.1.3.3.exe` | Multi-step NSIS installer, custom install directory &amp; warm Win32 paste |
+| **macOS (Apple Silicon)** | `Dicta-1.3.3-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
 
 ---
 
@@ -73,7 +73,10 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 - **🧠 Screen Context &amp; Highlight-to-Edit:** Reads highlighted screen text and active window titles in parallel with Whisper, expands the floating pill to preview your selection, and lets you speak edit commands (*"make this shorter"*, *"fix grammar"*) in place.
 - **🎧 Drag-and-Drop Audio Transcription:** Drop `.mp3`, `.wav`, `.m4a`, `.webm`, `.ogg`, or `.flac` files directly into **Notes** for full Groq Whisper transcription and one-click AI Summary &amp; Action Items.
 - **🌐 1-Click Translate Speech to English:** Speak in any supported language and paste polished English directly via Groq Whisper `/audio/translations`.
-- **🎛️ Custom Modes &amp; App Rules:** Build reusable custom prompts and automatically match them to specific apps (e.g., GitHub, Slack, Gmail).
+- **🎛️ Custom Modes &amp; Browser-Tab Rules:** Build reusable custom prompts with 1-click presets (`+ GitHub PR`, `+ Gmail`, `+ Linear`, `+ Slack / Discord`) that match active apps or browser tab titles automatically.
+- **🏗️ Prompt Architect Mode for Coding Agents:** Turn messy spoken engineering thoughts into structured prompts (Goal, Context, Constraints) for Cursor, Claude Code, and T3 Code.
+- **⚡ Voice Actions &amp; Webhooks:** Start dictations with spoken triggers (e.g. `Log task: ...`) to append to Markdown/Obsidian files, POST JSON to webhooks, or run local shell scripts.
+- **🗣️ Bilingual Code-Switching &amp; Adaptive Style Memory:** Preserves mixed-language speech cleanly across 2+ pinned languages and learns formatting preferences from your History mode switches.
 - **📝 AI Meeting Notetaker &amp; Bot-Free Loopback Recording:** Record your microphone + system audio together in **Notes** (Zoom, Meet, Teams) with zero meeting bots and generate structured **Summary**, **Key Decisions**, and **Action Items** in one click.
 - **💬 Live Rolling Preview:** Watch partial Whisper words stream into the floating pill while you speak before final AI polish and paste.
 - **📦 1-Click Offline Engine &amp; Models:** Auto-install `whisper-cli` and download the best GGML model for your hardware (`tiny.en`, `base.en`, `base`, or `small.en`) directly from Settings.

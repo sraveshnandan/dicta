@@ -81,7 +81,9 @@ test('HTML & CSS files exist and contain required element IDs', () => {
     'exportBackupBtn', 'importBackupBtn', 'noteStats', 'noteAudioDrop', 'voiceEditChk',
     'incognitoChk', 'incognitoBadge', 'cmdPaletteBtn', 'quitAppBtn', 'offlineModelSelect',
     'dlOfflineModelBtn', 'browseCliBtn', 'browseModelBtn', 'installCliBtn',
-    'livePreviewChk', 'noteMeetingBtn'
+    'livePreviewChk', 'noteMeetingBtn', 'customModePresets',
+    'voiceActionTrigger', 'voiceActionType', 'voiceActionTarget', 'addVoiceActionBtn', 'voiceActionList',
+    'codeSwitchChk', 'adaptiveStyleChk', 'styleMemoryList', 'clearStyleMemoryBtn'
   ];
   for (const id of requiredIds) {
     assert.ok(html.includes(`id="${id}"`), `Missing id="${id}" in index.html`);
@@ -123,11 +125,17 @@ test('groq.js supports screen context prompt building, translation, and note sum
     dictTerms: ['Hyprland', 'Zustand'],
     text: 'refactor cart store',
     appContext: { appName: 'Code', title: 'cartStore.ts' },
-    surroundingText: 'export const useCartStore = create(...)'
+    surroundingText: 'export const useCartStore = create(...)',
+    pinnedLangs: ['en', 'hi'],
+    codeSwitchPreserve: true,
+    styleMemory: [{ rule: 'Prefer code formatting in Code' }]
   });
   assert.ok(prompt.includes('Hyprland, Zustand'));
-  assert.ok(prompt.includes('Code — cartStore.ts'));
+  assert.ok(prompt.includes('Code - cartStore.ts'));
   assert.ok(prompt.includes('useCartStore'));
+  assert.ok(prompt.includes('code-switching'));
+  assert.ok(prompt.includes('Prefer code formatting in Code'));
+  assert.ok(groq.MODE_PROMPTS.architect && groq.MODE_PROMPTS.architect.includes('coding agent'));
 
   await assert.rejects(
     () => groq.translateAudioToEnglish({ wavBuffer: Buffer.alloc(16), apiKey: '' }),
@@ -164,4 +172,26 @@ test('splitWavIntoChunks splits large RIFF WAV into valid WAV chunks and offline
     () => transcribeOffline({ wavBuffer: wav, whisperModelPath: '/nonexistent/model.bin' }),
     /no valid whisper\.cpp GGML model/i
   );
+});
+
+test('actions.js matches spoken triggers and executes append-file actions', async () => {
+  const os = require('os');
+  const { matchVoiceAction, executeVoiceAction } = require(path.join(rootDir, 'src/main/actions.js'));
+  const actions = [
+    { id: '1', trigger: 'Log task', type: 'append-file', target: '~/tmp-dicta-test.md', enabled: true }
+  ];
+  const matched = matchVoiceAction('Log task: ship release notes', actions);
+  assert.ok(matched);
+  assert.equal(matched.payloadText, 'ship release notes');
+  assert.equal(matchVoiceAction('Normal dictation sentence', actions), null);
+
+  const tmpFile = path.join(os.tmpdir(), `dicta-action-test-${Date.now()}.md`);
+  const res = await executeVoiceAction(
+    { id: '1', trigger: 'Log task', type: 'append-file', target: tmpFile },
+    { text: 'ship release notes', raw: 'Log task: ship release notes', appName: 'Terminal', ts: 1700000000000 }
+  );
+  assert.equal(res.ok, true);
+  const written = fs.readFileSync(tmpFile, 'utf8');
+  assert.ok(written.includes('ship release notes'));
+  fs.unlinkSync(tmpFile);
 });
