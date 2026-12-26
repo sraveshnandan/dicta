@@ -230,8 +230,8 @@ function createMainWindow() {
 function createPillWindow() {
   const display = screen.getPrimaryDisplay();
   const { x, y, width, height } = display.workArea;
-  const pillW = 440;
-  const pillH = 120;
+  const pillW = Math.min(440, Math.max(300, width - 24));
+  const pillH = 144;
 
   pillWin = new BrowserWindow({
     width: pillW,
@@ -503,6 +503,7 @@ ipcMain.handle('dictation:practice', async (_, { rawText, mode }) => {
 });
 
 let activePillSelection = '';
+let activePillLiveText = '';
 let pillSelectionPromise = null;
 
 async function detectSelectionText() {
@@ -524,9 +525,18 @@ ipcMain.handle('pill:state', async (_, payload) => {
   if (!pillWin || pillWin.isDestroyed()) return;
   if (!store.state.cfg.showPill || !payload.visible) {
     activePillSelection = '';
+    activePillLiveText = '';
     pillSelectionPromise = null;
     pillWin.hide();
     return;
+  }
+
+  if (payload.status === 'listening') {
+    if (typeof payload.liveText === 'string' && payload.liveText.length > 0) {
+      activePillLiveText = payload.liveText;
+    }
+  } else {
+    activePillLiveText = '';
   }
 
   if (payload.status === 'listening' && !pillSelectionPromise) {
@@ -557,14 +567,26 @@ ipcMain.handle('pill:state', async (_, payload) => {
   if (!pillWin.isVisible()) {
     const display = screen.getPrimaryDisplay();
     const { x, y, width, height } = display.workArea;
-    pillWin.setPosition(Math.round(x + (width - 440) / 2), Math.round(y + height - 120 - 16));
+    const pillW = Math.min(440, Math.max(300, width - 24));
+    const pillH = 144;
+    pillWin.setBounds({
+      width: pillW,
+      height: pillH,
+      x: Math.round(x + (width - pillW) / 2),
+      y: Math.round(y + height - pillH - 16)
+    });
     pillWin.showInactive();
   }
   pillWin.webContents.send('pill:update', {
     ...payload,
     selectionPreview: payload.status === 'listening' ? activePillSelection : '',
-    liveText: payload.status === 'listening' ? (payload.liveText || '') : ''
+    liveText: payload.status === 'listening' ? activePillLiveText : ''
   });
+});
+
+ipcMain.handle('dictation:prewarm', () => {
+  prewarmGroqConnection(store.getApiKey());
+  return { ok: true };
 });
 
 ipcMain.handle('dictation:previewChunk', async (_, { wavBytes, mimeType }) => {
@@ -584,8 +606,8 @@ ipcMain.handle('dictation:previewChunk', async (_, { wavBytes, mimeType }) => {
       promptHint: dictTerms.join(', ').slice(0, 300)
     });
     return { ok: true, text: (text || '').trim() };
-  } catch {
-    return { ok: false, text: '' };
+  } catch (err) {
+    return { ok: false, text: '', rateLimited: /\(429\)|rate.?limit/i.test(err?.message || '') };
   }
 });
 
@@ -882,6 +904,7 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
   // 1. Transcribe (or Translate to English) with Groq Whisper (auto-chunks >20MB WAV) + Offline Fallback
   let rawTranscript = '';
   let usedOffline = false;
+  let whisperWarning = null;
   const wavBuf = Buffer.from(wavBytes);
   try {
     if (!apiKey && cfg.offlineFallback) {
@@ -907,15 +930,19 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
     if (/invalid_media_file/i.test(err.message)) {
       return { empty: true, reason: `Groq rejected media (${wavBytes.byteLength} bytes)`, text: '', timings: { whisperMs: Date.now() - t0, llmMs: 0, pasteMs: 0, totalMs: Date.now() - t0 } };
     }
-    const isNetworkErr = /Network error calling Groq|ETIMEDOUT|ENOTFOUND|EAI_AGAIN/i.test(err.message);
-    if (cfg.offlineFallback && isNetworkErr) {
-      usedOffline = true;
-      rawTranscript = await transcribeOffline({
-        wavBuffer: wavBuf,
-        whisperCppPath: cfg.whisperCppPath,
-        whisperModelPath: cfg.whisperModelPath,
-        language: effectiveLang
-      });
+    if (cfg.offlineFallback) {
+      try {
+        usedOffline = true;
+        whisperWarning = `Used offline fallback after Groq error: ${err.message}`;
+        rawTranscript = await transcribeOffline({
+          wavBuffer: wavBuf,
+          whisperCppPath: cfg.whisperCppPath,
+          whisperModelPath: cfg.whisperModelPath,
+          language: effectiveLang
+        });
+      } catch (offlineErr) {
+        throw new Error(`${err.message} (Offline fallback also failed: ${offlineErr.message})`);
+      }
     } else {
       throw err;
     }
@@ -949,7 +976,7 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
   let isVoiceAction = false;
   let matchedActionName = '';
   let pressEnter = false;
-  let cleanupWarning = null;
+  let cleanupWarning = whisperWarning;
   const tLlm = Date.now();
   const actionMatch = !wakeMatch ? matchVoiceAction(rawTranscript, state.voiceActions) : null;
 
