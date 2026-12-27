@@ -12,6 +12,7 @@ import {
   LogoStrip,
   IntegrationsSection,
   StatsImpactSection,
+  ComparisonSection,
   ProductScreenshotsSection,
   TestimonialsSection,
   FaqSection,
@@ -32,8 +33,8 @@ export default function HomePage() {
 
           <div className="container hero-inner">
             <Link href="/changelog" className="hero-pill">
-              <span className="hero-pill-badge">v1.3.4</span>
-              <span>Apple Glass Pill, Local-First Setup &amp; Prompt Architect</span>
+              <span className="hero-pill-badge">v1.4.0</span>
+              <span>MCP Server &amp; CLI, 16kHz PCM Capture &amp; Dynamic Snippets</span>
             </Link>
 
             <h1 className="hero-title">
@@ -69,6 +70,7 @@ export default function HomePage() {
         <SetupStepsSection />
         <IntegrationsSection />
         <StatsImpactSection />
+        <ComparisonSection />
         <ProductScreenshotsSection />
         <TestimonialsSection />
         <FaqSection />

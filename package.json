@@ -1,9 +1,12 @@
 {
   "name": "dicta",
   "productName": "Dicta",
-  "version": "1.3.4",
+  "version": "1.4.0",
   "description": "Lightweight cross-platform voice dictation & AI cleanup powered by Groq.",
   "main": "src/main/main.js",
+  "bin": {
+    "dicta": "bin/dicta-cli.js"
+  },
   "homepage": "https://github.com/sraveshnandan/dicta",
   "author": {
     "name": "Sravesh Nandan",
@@ -24,6 +27,7 @@
     "productName": "Dicta",
     "files": [
       "src/**/*",
+      "bin/**/*",
       "assets/**/*",
       "package.json"
     ],

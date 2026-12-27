@@ -396,16 +396,16 @@
 
         <!-- SNIPPETS -->
         <section id="v-snips" class="view">
-          <div class="page-head">
-            <div>
-              <h1>Snippets</h1>
-              <p class="subtitle">Say a short trigger phrase to expand into a saved block of text.</p>
+            <div class="page-head">
+              <div>
+                <h1>Snippets</h1>
+                <p class="subtitle">Say a short trigger phrase to expand into a saved block of text. Supports <code>{{date}}</code>, <code>{{time}}</code>, <code>{{app}}</code>, and <code>{{clipboard}}</code>.</p>
+              </div>
             </div>
-          </div>
-          <div class="card">
-            <form id="snipForm" class="inline-form">
-              <input id="snipTrig" type="text" placeholder="Spoken trigger (e.g. my calendar)" required />
-              <input id="snipText" type="text" placeholder="Expanded text" required />
+            <div class="card">
+              <form id="snipForm" class="inline-form">
+                <input id="snipTrig" type="text" placeholder="Spoken trigger (e.g. my calendar)" required />
+                <input id="snipText" type="text" placeholder="Expanded text (supports {{date}}, {{time}}, {{clipboard}})" required />
               <button type="submit" class="btn primary">
                 <svg class="pi-icon"><use href="#pi-plus-default"></use></svg>
                 Add Snippet
@@ -556,6 +556,17 @@
                   <button type="button" class="seg-btn" data-theme-val="light">Light</button>
                   <button type="button" class="seg-btn" data-theme-val="dark">Dark</button>
                 </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">MCP Server &amp; CLI for Coding Agents</span>
+              </div>
+              <p class="subtitle" style="margin:0 0 10px;">Connect Cursor, Claude Code, or T3 Code to read your recent dictations, notes, and style rules locally via stdio MCP (<code>dicta mcp</code>).</p>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                <code style="font-size:12px;padding:6px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--border);">npx dicta mcp</code>
+                <button id="copyMcpConfigBtn" type="button" class="btn">Copy MCP JSON</button>
               </div>
             </div>
 
