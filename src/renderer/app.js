@@ -11,6 +11,10 @@ let mediaStream = null;
 let warmStream = null;
 let mediaRecorder = null;
 let recordedBlobs = [];
+let pcmChunks = [];
+let pcmProcessor = null;
+let pcmMuteGain = null;
+let pcmSampleRate = 48000;
 let analyser = null;
 let recStartTime = 0;
 let rafId = 0;
@@ -461,6 +465,25 @@ async function startRecording(forNote = false, withSystemAudio = false) {
       await audioCtx.resume();
     }
 
+    pcmChunks = [];
+    pcmSampleRate = audioCtx.sampleRate || 48000;
+    try {
+      pcmProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+      pcmMuteGain = audioCtx.createGain();
+      pcmMuteGain.gain.value = 0;
+      pcmProcessor.onaudioprocess = (ev) => {
+        if (!recording) return;
+        const ch = ev.inputBuffer.getChannelData(0);
+        if (ch && ch.length) pcmChunks.push(new Float32Array(ch));
+      };
+      analyser.connect(pcmProcessor);
+      pcmProcessor.connect(pcmMuteGain);
+      pcmMuteGain.connect(audioCtx.destination);
+    } catch {
+      pcmProcessor = null;
+      pcmMuteGain = null;
+    }
+
     const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
       ? 'audio/webm;codecs=opus'
       : 'audio/webm';
@@ -582,6 +605,15 @@ async function cleanupAudio() {
     meetingLoopbackStream.getTracks().forEach((t) => t.stop());
     meetingLoopbackStream = null;
   }
+  if (pcmProcessor) {
+    try { pcmProcessor.disconnect(); } catch {}
+    pcmProcessor.onaudioprocess = null;
+    pcmProcessor = null;
+  }
+  if (pcmMuteGain) {
+    try { pcmMuteGain.disconnect(); } catch {}
+    pcmMuteGain = null;
+  }
   if (audioCtx) {
     try { await audioCtx.close(); } catch {}
     audioCtx = null;
@@ -601,8 +633,19 @@ async function stopRecording() {
   recording = false;
   const durationSec = (performance.now() - recStartTime) / 1000;
 
+  const capturedPcm = pcmChunks;
+  const capturedRate = pcmSampleRate;
+  pcmChunks = [];
+
+  // Synchronous 16kHz PCM WAV path skips MediaRecorder container finalization delay
+  const fastWav = capturedPcm.length ? encodeWav16k(capturedPcm, capturedRate) : null;
+
   let blob = null;
-  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+  if (fastWav) {
+    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+      try { mediaRecorder.stop(); } catch {}
+    }
+  } else if (mediaRecorder && mediaRecorder.state !== 'inactive') {
     blob = await new Promise((resolve) => {
       mediaRecorder.onstop = () => {
         resolve(new Blob(recordedBlobs, { type: mediaRecorder.mimeType || 'audio/webm' }));
@@ -619,6 +662,13 @@ async function stopRecording() {
   $('noteDictateBtn').style.background = '';
   $('noteDictateBtn').style.borderColor = '';
   drawIdleWave();
+
+  if (fastWav && durationSec >= 0.35) {
+    const wavBytes = new Uint8Array(fastWav);
+    log(`Uploading 16kHz PCM WAV: duration=${durationSec.toFixed(2)}s, wavBytes=${wavBytes.byteLength}`);
+    await processCapturedAudio({ wavBytes, filename: 'audio.wav', mimeType: 'audio/wav', durationSec });
+    return;
+  }
 
   if (durationSec < 0.35 || !blob || blob.size < 1000) {
     $('talkLbl').textContent = 'Dictate';
@@ -1901,6 +1951,14 @@ async function init() {
     }
   });
   $('getGroqKeyBtn').addEventListener('click', () => window.voxa.openExternal('https://console.groq.com/keys'));
+  if ($('copyMcpConfigBtn')) {
+    $('copyMcpConfigBtn').addEventListener('click', async () => {
+      const cfgJson = JSON.stringify({ mcpServers: { dicta: { command: 'npx', args: ['-y', 'dicta', 'mcp'] } } }, null, 2);
+      await window.voxa.writeClipboard(cfgJson);
+      $('copyMcpConfigBtn').textContent = 'Copied ✓';
+      setTimeout(() => { if ($('copyMcpConfigBtn')) $('copyMcpConfigBtn').textContent = 'Copy MCP JSON'; }, 1500);
+    });
+  }
   $('micSelect').addEventListener('change', async (e) => {
     state = await window.voxa.saveState({ cfg: { micId: e.target.value } });
   });

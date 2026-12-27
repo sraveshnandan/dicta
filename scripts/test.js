@@ -83,7 +83,7 @@ test('HTML & CSS files exist and contain required element IDs', () => {
     'dlOfflineModelBtn', 'browseCliBtn', 'browseModelBtn', 'installCliBtn',
     'livePreviewChk', 'noteMeetingBtn', 'customModePresets',
     'voiceActionTrigger', 'voiceActionType', 'voiceActionTarget', 'addVoiceActionBtn', 'voiceActionList',
-    'codeSwitchChk', 'adaptiveStyleChk', 'styleMemoryList', 'clearStyleMemoryBtn'
+    'codeSwitchChk', 'adaptiveStyleChk', 'styleMemoryList', 'clearStyleMemoryBtn', 'copyMcpConfigBtn'
   ];
   for (const id of requiredIds) {
     assert.ok(html.includes(`id="${id}"`), `Missing id="${id}" in index.html`);
@@ -194,4 +194,42 @@ test('actions.js matches spoken triggers and executes append-file actions', asyn
   const written = fs.readFileSync(tmpFile, 'utf8');
   assert.ok(written.includes('ship release notes'));
   fs.unlinkSync(tmpFile);
+});
+
+test('snippets.js expands dynamic variables inside snippet bodies', () => {
+  const { applySnippets } = require(path.join(rootDir, 'src/main/snippets.js'));
+  const fixedDate = new Date('2026-12-27T09:05:00Z');
+  const out = applySnippets(
+    'insert standup please',
+    [{ trigger: 'standup', text: 'Log {{date}} ({{app}}): {{clipboard}}' }],
+    { now: fixedDate, appName: 'T3 Code', clipboard: 'PR ready' }
+  );
+  assert.ok(out.includes('2026-'));
+  assert.ok(out.includes('(T3 Code): PR ready'));
+});
+
+test('mcp/server.js handles JSON-RPC initialize, tools/list, and excludes incognito history', () => {
+  const os = require('os');
+  const { handleJsonRpc, callTool } = require(path.join(rootDir, 'src/mcp/server.js'));
+  const initRes = handleJsonRpc({ jsonrpc: '2.0', id: 1, method: 'initialize' });
+  assert.equal(initRes.result.serverInfo.name, 'dicta-mcp');
+  const listRes = handleJsonRpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+  assert.ok(listRes.result.tools.some((t) => t.name === 'dicta_get_recent_dictations'));
+
+  const tmpStore = path.join(os.tmpdir(), `dicta-mcp-test-${Date.now()}.json`);
+  fs.writeFileSync(tmpStore, JSON.stringify({
+    cfg: { mode: 'architect', pinnedLangs: ['en'] },
+    hist: [
+      { id: '1', ts: Date.now(), mode: 'architect', appName: 'T3 Code', text: 'Visible prompt', incognito: false },
+      { id: '2', ts: Date.now(), mode: 'clean', appName: 'Notes', text: 'Secret incognito', incognito: true }
+    ],
+    notes: [{ id: 'n1', ts: Date.now(), title: 'Standup', body: 'Ship v1.4.0' }]
+  }), 'utf8');
+
+  const recent = callTool('dicta_get_recent_dictations', { limit: 10 }, tmpStore);
+  assert.equal(recent.length, 1);
+  assert.equal(recent[0].text, 'Visible prompt');
+  const notes = callTool('dicta_list_notes', { query: 'Standup' }, tmpStore);
+  assert.equal(notes.length, 1);
+  fs.unlinkSync(tmpStore);
 });

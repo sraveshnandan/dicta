@@ -12,7 +12,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.3.4-ff5a3d?style=flat-square" alt="Release v1.3.4" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
+    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.4.0-ff5a3d?style=flat-square" alt="Release v1.4.0" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
   </p>
 
   <p>
@@ -66,9 +66,9 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 
 | Platform | Installer / Package | Notes |
 | :--- | :--- | :--- |
-| **Linux (x64)** | `Dicta-1.3.4.AppImage` · `dicta_1.3.4_amd64.deb` | Wayland (**Hyprland** / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
-| **Windows (x64)** | `Dicta.Setup.1.3.4.exe` | Multi-step NSIS installer, custom install directory &amp; warm Win32 paste |
-| **macOS (Apple Silicon)** | `Dicta-1.3.4-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
+| **Linux (x64)** | `Dicta-1.4.0.AppImage` · `dicta_1.4.0_amd64.deb` | Wayland (**Hyprland** / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
+| **Windows (x64)** | `Dicta.Setup.1.4.0.exe` | Multi-step NSIS installer, custom install directory &amp; warm Win32 paste |
+| **macOS (Apple Silicon)** | `Dicta-1.4.0-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
 
 ---
 

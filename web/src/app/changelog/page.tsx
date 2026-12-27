@@ -14,7 +14,24 @@ export default function ChangelogPage() {
 
         <div className="doc-card" style={{ marginTop: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-            <span className="hero-pill-badge">v1.3.4 - LATEST</span>
+            <span className="hero-pill-badge">v1.4.0 - LATEST</span>
+            <span className="eyebrow">2026-12-27</span>
+          </div>
+          <h3>Dicta MCP Server &amp; CLI, Direct 16kHz PCM Capture &amp; Dynamic Snippets</h3>
+          <p style={{ marginBottom: '12px' }}>
+            Connect coding agents directly to your voice context, cut stop-to-upload latency, and expand live variables inside Snippets.
+          </p>
+          <ul>
+            <li><strong>Dicta MCP Server &amp; CLI (<code>dicta mcp</code>):</strong> Zero-dependency stdio MCP server and CLI exposing <code>dicta_get_recent_dictations</code>, <code>dicta_list_notes</code>, <code>dicta_search_history</code>, and <code>dicta_get_style_profile</code> to Claude Code, Cursor, and T3 Code, with 1-click config copy in Settings.</li>
+            <li><strong>Direct 16kHz Mono PCM Ring Buffer:</strong> Encodes 16kHz WAV synchronously on stop without waiting for MediaRecorder container finalization, cutting stop-to-paste latency while keeping 100% of AI Polish.</li>
+            <li><strong>Dynamic Snippet Variables:</strong> Snippets now expand <code>{`{{date}}`}</code>, <code>{`{{time}}`}</code>, <code>{`{{datetime}}`}</code>, <code>{`{{app}}`}</code>, and <code>{`{{clipboard}}`}</code> automatically.</li>
+            <li><strong>Landing Page OS vs. Paid vs. Dicta Comparison:</strong> Interactive <code>T3 Code / Gmail / Messages</code> comparison and $0 MIT vs. $19/mo matrix on the homepage.</li>
+          </ul>
+        </div>
+
+        <div className="doc-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+            <span className="hero-pill-badge">v1.3.4</span>
             <span className="eyebrow">2026-12-26</span>
           </div>
           <h3>Apple Glass Pill, Animated Filler-Word Removal, Local-First Setup &amp; Zero-Loss Reliability</h3>

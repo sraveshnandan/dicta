@@ -394,6 +394,94 @@ export function FaqSection() {
   );
 }
 
+export function ComparisonSection() {
+  const [activeTab, setActiveTab] = useState<'t3code' | 'gmail' | 'messages'>('t3code');
+  const DEMOS = {
+    t3code: {
+      label: 'T3 Code (Architect)',
+      raw: 'hey so um refactor the retry logic in groq dot js to handle 429 rate limits and uh fall back to whisper large v3 actually keep the timeout at 15 seconds',
+      cleaned: 'Goal: Refactor retry logic in groq.js to handle HTTP 429 rate limits.\nContext: Fall back to whisper-large-v3 on 429 or 5xx responses.\nConstraints: Preserve 15s request timeout.',
+    },
+    gmail: {
+      label: 'Gmail',
+      raw: 'hey hana um three things for the offsite one book the bus for eight make that nine am two send the menu three confirm dietary notes',
+      cleaned: 'Hi Hana,\n\nThree updates for the offsite:\n1. Book the bus for 9:00 AM\n2. Send over the menu\n3. Confirm dietary notes',
+    },
+    messages: {
+      label: 'Messages',
+      raw: 'oh and no onions um im like ten minutes out',
+      cleaned: 'Oh, and no onions. I’m 10 minutes out.',
+    },
+  };
+  const current = DEMOS[activeTab];
+
+  return (
+    <section className="section">
+      <div className="container">
+        <div className="section-head center">
+          <div className="eyebrow">OS DICTATION VS. PAID TOOLS VS. DICTA</div>
+          <h2 className="h2">Built-in dictation types what it hears.<br />Dicta types what you meant.</h2>
+          <p className="lead">
+            Compare raw OS speech-to-text, paid $19/mo subscriptions, and Dicta ($0 MIT open source).
+          </p>
+        </div>
+
+        <div className="doc-card" style={{ marginTop: 26, padding: 20 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {(Object.keys(DEMOS) as Array<keyof typeof DEMOS>).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setActiveTab(key)}
+                  className={activeTab === key ? 'btn-hero-primary' : 'faq-link'}
+                  style={{
+                    padding: '6px 14px',
+                    fontSize: 12.5,
+                    borderRadius: 999,
+                    border: '1px solid var(--border)',
+                    background: activeTab === key ? undefined : 'transparent',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {DEMOS[key].label}
+                </button>
+              ))}
+            </div>
+            <span className="eyebrow">INTERACTIVE COMPARISON</span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
+            <div style={{ padding: 14, borderRadius: 12, border: '1px solid var(--border)', background: 'rgba(255,255,255,0.02)' }}>
+              <div className="eyebrow" style={{ marginBottom: 6, opacity: 0.7 }}>BUILT-IN OS DICTATION</div>
+              <div style={{ fontSize: 13.5, lineHeight: 1.55, opacity: 0.75 }}>{current.raw}</div>
+            </div>
+            <div style={{ padding: 14, borderRadius: 12, border: '1px solid var(--accent)', background: 'rgba(232, 85, 53, 0.06)' }}>
+              <div className="eyebrow" style={{ marginBottom: 6, color: 'var(--accent)' }}>DICTA (AI POLISH + ARCHITECT)</div>
+              <pre style={{ margin: 0, fontFamily: 'inherit', whiteSpace: 'pre-wrap', fontSize: 13.5, lineHeight: 1.55 }}>{current.cleaned}</pre>
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginTop: 16 }}>
+            <div style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border)' }}>
+              <div style={{ fontWeight: 650, fontSize: 13.5 }}>Built-in OS Dictation</div>
+              <div style={{ fontSize: 12.5, opacity: 0.75, marginTop: 4 }}>$0, but no filler removal, no backtracking, no Prompt Architect, no coding-agent MCP.</div>
+            </div>
+            <div style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border)' }}>
+              <div style={{ fontWeight: 650, fontSize: 13.5 }}>Closed-Source Tools</div>
+              <div style={{ fontSize: 12.5, opacity: 0.75, marginTop: 4 }}>$10 to $19/month ($228/yr) or 2,000-word free cap, cloud lock-in, closed source.</div>
+            </div>
+            <div style={{ padding: 12, borderRadius: 10, border: '1px solid var(--accent)' }}>
+              <div style={{ fontWeight: 650, fontSize: 13.5, color: 'var(--accent)' }}>Dicta (MIT Open Source)</div>
+              <div style={{ fontSize: 12.5, opacity: 0.88, marginTop: 4 }}>$0 forever, BYOK Groq (28,800s/day free) + 100% offline whisper.cpp, Prompt Architect, Voice Actions &amp; local MCP/CLI.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function ProductScreenshotsSection() {
   const shots = [
     {

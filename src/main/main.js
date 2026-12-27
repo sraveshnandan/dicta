@@ -35,6 +35,7 @@ const {
 } = require('./groq');
 const { transcribeOffline, downloadOfflineModel, downloadWhisperCli, checkWhisperCli, getRecommendedOfflineModels } = require('./offline');
 const { matchVoiceAction, executeVoiceAction } = require('./actions');
+const { applySnippets } = require('./snippets');
 let autoUpdater = null;
 try {
   ({ autoUpdater } = require('electron-updater'));
@@ -328,18 +329,6 @@ function applyDictionary(text, dict) {
     if (!from || !to) continue;
     const escaped = from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     out = out.replace(new RegExp(`\\b${escaped}\\b`, 'gi'), to);
-  }
-  return out;
-}
-
-function applySnippets(text, snips) {
-  let out = text;
-  for (const row of snips || []) {
-    const trig = (row.trigger || '').trim();
-    const body = row.text || '';
-    if (!trig || !body) continue;
-    const escaped = trig.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    out = out.replace(new RegExp(`\\b${escaped}\\b`, 'gi'), body);
   }
   return out;
 }
@@ -1011,8 +1000,10 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
   } else if (actionMatch) {
     isVoiceAction = true;
     matchedActionName = actionMatch.action.trigger;
+    const needsClipForSnip = (state.snips || []).some((s) => /\{\{\s*clipboard\s*\}\}/i.test(s?.text || ''));
+    const snipClip = needsClipForSnip ? await readClipboard().catch(() => '') : '';
     let actionText = applyDictionary(actionMatch.payloadText, state.dict);
-    actionText = applySnippets(actionText, state.snips);
+    actionText = applySnippets(actionText, state.snips, { appName: appCtx.appName, clipboard: snipClip });
     if (!usedOffline && cfg.aiClean && actionText) {
       try {
         actionText = await runCleanupLLM({
@@ -1042,10 +1033,12 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
       cleanupWarning = `Voice Action (${matchedActionName}) failed: ${err.message}`;
     }
   } else {
+    const needsClipForSnip = (state.snips || []).some((s) => /\{\{\s*clipboard\s*\}\}/i.test(s?.text || ''));
+    const snipClip = needsClipForSnip ? await readClipboard().catch(() => '') : '';
     const cmd = extractVoiceCommands(rawTranscript);
     pressEnter = cmd.pressEnter;
     let working = applyDictionary(cmd.text, state.dict);
-    working = applySnippets(working, state.snips);
+    working = applySnippets(working, state.snips, { appName: appCtx.appName, clipboard: snipClip });
 
     const wordCount = working.split(/\s+/).filter(Boolean).length;
     const needsAI =
