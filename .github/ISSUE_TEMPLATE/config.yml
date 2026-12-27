@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/sraveshnandan/dicta/blob/main/SECURITY.md
+    about: Please review our Security Policy before reporting security issues.
+  - name: Releases & Downloads
+    url: https://github.com/sraveshnandan/dicta/releases
+    about: Grab the latest installers for Linux, Windows, and macOS.

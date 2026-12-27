@@ -18,9 +18,11 @@
   <p>
     <a href="#-download">Download</a> ·
     <a href="#-screenshots">Screenshots</a> ·
-    <a href="#-why-dicta">Features</a> ·
+    <a href="#-features">Features</a> ·
     <a href="#-quick-start">Quick Start</a> ·
     <a href="#-platform-support">Platforms</a> ·
+    <a href="#-project-structure">Architecture</a> ·
+    <a href="CONTRIBUTING.md">Contributing</a> ·
     <a href="https://dicta-orpin.vercel.app">Website</a>
   </p>
 
@@ -70,34 +72,38 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 
 ---
 
-## ✨ Why Dicta?
+## ✨ Features
 
-- **⚡ Sub-400ms Cloud Speed, Zero Local Bloat:** Captures lightweight 16kHz mono audio in memory and streams directly to **Groq LPU** (`whisper-large-v3-turbo`), returning cleaned text without eating gigabytes of RAM or GPU VRAM.
-- **🧠 Screen Context &amp; Highlight-to-Edit:** Reads highlighted screen text and active window titles in parallel with Whisper, expands the floating pill to preview your selection, and lets you speak edit commands (*"make this shorter"*, *"fix grammar"*) in place.
-- **🎧 Drag-and-Drop Audio Transcription:** Drop `.mp3`, `.wav`, `.m4a`, `.webm`, `.ogg`, or `.flac` files directly into **Notes** for full Groq Whisper transcription and one-click AI Summary &amp; Action Items.
-- **🌐 1-Click Translate Speech to English:** Speak in any supported language and paste polished English directly via Groq Whisper `/audio/translations`.
-- **🎛️ Custom Modes &amp; Browser-Tab Rules:** Build reusable custom prompts with 1-click presets (`+ GitHub PR`, `+ Gmail`, `+ Linear`, `+ Slack / Discord`) that match active apps or browser tab titles automatically.
-- **🏗️ Prompt Architect Mode for Coding Agents:** Turn messy spoken engineering thoughts into structured prompts (Goal, Context, Constraints) for Cursor, Claude Code, and T3 Code.
-- **⚡ Voice Actions &amp; Webhooks:** Start dictations with spoken triggers (e.g. `Log task: ...`) to append to Markdown/Obsidian files, POST JSON to webhooks, or run local shell scripts.
-- **🗣️ Bilingual Code-Switching &amp; Adaptive Style Memory:** Preserves mixed-language speech cleanly across 2+ pinned languages and learns formatting preferences from your History mode switches.
-- **📝 AI Meeting Notetaker &amp; Bot-Free Loopback Recording:** Record your microphone + system audio together in **Notes** (Zoom, Meet, Teams) with zero meeting bots and generate structured **Summary**, **Key Decisions**, and **Action Items** in one click.
-- **💬 Live Rolling Preview:** Watch partial Whisper words stream into the floating pill while you speak before final AI polish and paste.
-- **📦 1-Click Offline Engine &amp; Models:** Auto-install `whisper-cli` and download the best GGML model for your hardware (`tiny.en`, `base.en`, `base`, or `small.en`) directly from Settings.
-- **🎙️ Always-Warm Mic, Whisper Mode &amp; Bluetooth Guard:** Keep your mic primed on standby for `0 ms` capture start, boost quiet speech (`3×` gain + compressor), and get automatic Bluetooth headset lag tips.
-- **🎯 Active-App Tone Matching:** Automatically detects your focused window on Linux, Windows, and macOS and adapts formatting for IDEs/terminals (`code`), email clients (`email`), chat (`casual`), or notes (`concise`).
-- **🔍 History Diff Inspector, Learn Word &amp; Re-run:** Every dictation is saved locally with `Cleaned | Raw | Changes` diff highlighting, 1-click **"Add a word"** to Dictionary, **"Re-run as…"** mode switching, and JSON/TXT export.
-- **📋 Clipboard Restore, Silence Auto-Stop &amp; Incognito Mode:** Restores your previous clipboard after auto-pasting, supports hands-free **Auto-Stop on Silence** (`1.8s` VAD), and offers **Incognito Mode** to transcribe &amp; paste without saving history.
-- **💾 Portable Backups:** Export and import your Dictionary, Snippets, Custom Modes, and Settings as JSON (API key excluded).
-- **✨ Polished Native UI &amp; `⌘K` Command Palette:** Crisp Pikaicons across every view, macOS `hiddenInset` vibrancy sidebar, Light &amp; Dark themes, and a responsive layout that adapts seamlessly from desktop to split-screen icon rail (`≤820px`) and mobile drawer (`≤640px`).
-- **📖 Personal Dictionary &amp; Whisper Prompt Biasing:** Pin custom names, technical terms, and up to 3 languages directly into Whisper's prompt hints so jargon is spelled right on the first try.
-- **🔒 Private by Default (BYOK):** No account, no subscription, and no Dicta proxy server. Your audio goes straight from your machine to Groq using your own free API key (`28,800s / 8 hours` per day free tier).
+### Speed & Transcription Engine
+- **⚡ Sub-400ms Cloud Speed, Zero Local Bloat:** Captures lightweight 16kHz mono audio in memory, pre-warms Groq TLS & model cache on recording start, and streams to **Groq LPU** (`whisper-large-v3-turbo` with automatic `whisper-large-v3` fallback).
+- **💬 Word-by-Word Live Preview & Filler Removal:** Streams partial transcripts word-by-word into the Apple Glass floating pill with sweeping strikethrough and collapse animations on spoken filler words (`um`, `uh`, `basically`, etc.).
+- **🎙️ Always-Warm Mic, Whisper Mode & Bluetooth Guard:** Keeps your mic primed for `0 ms` capture start, boosts quiet speech (`3×` gain + compressor), and detects Bluetooth headset latency.
+- **🛡️ Zero-Loss Reliability:** Automatic HTTP `429`/`5xx` retries, full offline `whisper.cpp` rescue when enabled, actionable pill error states, and **Retry Audio** recovery.
+
+### Smart Context & Automation
+- **🏗️ Prompt Architect Mode for Coding Agents:** Converts spoken engineering thoughts into structured prompts (Goal, Context, Constraints) for Cursor, Claude Code, and T3 Code.
+- **🧠 Screen Context & Highlight-to-Edit:** Reads highlighted screen text and active window titles in parallel with Whisper and lets you speak edit commands (*"make this shorter"*, *"fix grammar"*) in place.
+- **⚡ Voice Actions & Webhooks:** Start dictations with spoken triggers (e.g. `Log task: ...`) to append to Markdown/Obsidian files, POST JSON to webhooks, or run local shell scripts.
+- **🎛️ Custom Modes & Browser-Tab Rules:** Build reusable custom prompts with 1-click presets (`+ GitHub PR`, `+ Gmail`, `+ Linear`, `+ Slack / Discord`) that match active apps or browser tab titles automatically.
+- **🎯 Active-App Tone Matching & Adaptive Style Memory:** Adapts formatting for IDEs/terminals (`code`), email clients (`email`), or notes (`notes`), and learns formatting preferences from History mode switches.
+
+### Privacy, Offline & Multilingual
+- **📦 Local-First Setup & 1-Click Offline Engine:** Skip the Groq API key during onboarding and install `whisper-cli` + a hardware-matched GGML model (`tiny.en`, `base.en`, `base`, or `small.en`) in one click.
+- **🗣️ Bilingual Code-Switching & 1-Click Translation:** Preserves mixed-language speech cleanly across 2+ pinned languages or translates speech directly into English via Groq Whisper `/audio/translations`.
+- **🔒 Private by Default (BYOK) & Incognito Mode:** No account, no subscription, and no Dicta proxy server (`28,800s / 8 hours` per day free Groq tier), plus **Incognito Mode** to paste without saving history.
+
+### Polish, Notes & Desktop UI
+- **📝 Bot-Free AI Meeting Notetaker:** Record microphone + system loopback audio together in **Notes** or drop `.mp3`, `.wav`, `.m4a`, `.webm`, `.ogg`, or `.flac` files for full transcription and AI Summary & Action Items.
+- **🔍 History Diff Inspector & Portable Backups:** Compare `Cleaned | Raw | Changes`, 1-click **"Add a word"** to Dictionary, **"Re-run as…"**, and JSON/TXT backup export/import.
+- **📋 Clipboard Restore & Silence Auto-Stop:** Restores your previous clipboard after auto-pasting and supports hands-free **Auto-Stop on Silence** (`1.2s` VAD).
+- **✨ Apple Glass UI & `⌘K` Command Palette:** Frosted glass surfaces, Pikaicons, Light & Dark themes, and responsive layouts down to quarter-screen Windows snap (`360x520`).
 
 ---
 
 ## 🚀 Quick Start
 
-1. **Download &amp; Install** Dicta for your OS from [Releases](https://github.com/sraveshnandan/dicta/releases/latest).
-2. **Create a free Groq API Key** at [console.groq.com/keys](https://console.groq.com/keys) and paste it into Dicta's setup wizard (saved locally).
+1. **Download & Install** Dicta for your OS from [Releases](https://github.com/sraveshnandan/dicta/releases/latest).
+2. **Choose Cloud or Local in the Setup Wizard:** Paste a free Groq API key from [console.groq.com/keys](https://console.groq.com/keys), or click **Install Local Engine & Model** to run 100% offline with no API key.
 3. **Press your global shortcut** (`Ctrl+Shift+Space` or `Shift+Space` by default) in any app, speak naturally, and press again to paste polished text right at your cursor.
 
 ---
@@ -126,7 +132,7 @@ pnpm start          # production mode
 pnpm test           # run unit & syntax tests
 ```
 
-### Website (`web/` — TypeScript + Next.js)
+### Website (`web/` - TypeScript + Next.js)
 
 ```bash
 cd web
@@ -144,6 +150,30 @@ pnpm run dist:mac     # macOS .dmg in dist/
 ```
 
 ---
+
+## 📂 Project Structure
+
+```text
+dicta/
+├── src/
+│   ├── main/         # Electron main process, Groq API client, offline whisper.cpp, voice actions, platform paste
+│   ├── preload/      # Secure contextBridge IPC API (window.voxa)
+│   └── renderer/     # Desktop UI (index.html, app.js, styles.css) & floating Apple Glass pill (pill.html)
+├── web/              # Next.js + TypeScript promotional website & changelog
+├── scripts/          # Unit & syntax test suite (test.js), dev runner, icon generators
+├── assets/           # App icons & product screenshots
+└── .github/          # CI release workflow, issue templates & PR template
+```
+
+---
+
+## 🤝 Contributing & Community
+
+Contributions, bug reports, and feature ideas are welcome!
+
+- **Contributing Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Code of Conduct:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- **Security Policy:** [SECURITY.md](SECURITY.md)
 
 ## ⭐ Star History
 
