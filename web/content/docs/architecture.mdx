@@ -1,0 +1,33 @@
+---
+title: System Architecture & Data Flow
+description: How Dicta captures 16kHz PCM audio, streams rolling previews, runs cloud or local inference, and pastes across operating systems.
+---
+
+Dicta is built as a lightweight, security-isolated Electron desktop application paired with a standalone stdio MCP server (`src/mcp/server.js`) and CLI (`bin/dicta-cli.js`).
+
+## End-to-End Voice Pipeline
+
+Click any stage below to inspect the source files, timing budget, and IPC channels involved:
+
+<PipelineDiagram />
+
+## Process & Security Boundaries
+
+Dicta separates OS privileges, UI rendering, and coding-agent integration across four clean layers:
+
+<IpcArchitectureDiagram />
+
+## Audio Capture & Rolling Glass Pill
+
+1. **AudioWorklet (`src/renderer/audio-processor.js`)**: Runs on the dedicated Web Audio rendering thread, downsampling microphone input to **16kHz mono PCM** without blocking the UI thread.
+2. **Always-Warm Mic (`dictation:prewarm`)**: When enabled, the `MediaStream` stays open in a muted standby state so pressing `Ctrl+Shift+Space` begins buffering immediately (`0ms` hardware spin-up).
+3. **Rolling Preview (`dictation:previewChunk`)**: During active dictation, chunks are transcribed incrementally and streamed word-by-word into `pill.html` with sweeping strikethrough animations on spoken fillers.
+4. **Minimized / Background Timer**: Elapsed dictation seconds are tracked continuously in the main/pill state so the timer stays accurate even when the main workspace window is minimized or closed to the tray.
+
+## Data Directory Layout
+
+All local state lives in your OS application data directory (open it anytime via **Settings -> Open Data Folder**, or `app:openDataDir`):
+
+- `state.json`: Settings, encrypted API keys (`safeStorage`), custom dictionary, snippets, style modes, and dictation history (unless Incognito Mode is active).
+- `models/`: Downloaded `whisper.cpp` GGML model weights (`.bin`).
+- `bin/`: Optional downloaded `whisper-cli` binary.

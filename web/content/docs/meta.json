@@ -1,0 +1,15 @@
+{
+  "title": "Documentation",
+  "pages": [
+    "index",
+    "quickstart",
+    "architecture",
+    "engines-and-offline",
+    "features-and-commands",
+    "prompt-architect-and-actions",
+    "mcp-and-cli",
+    "platforms-and-shortcuts",
+    "security-and-privacy",
+    "troubleshooting-faq"
+  ]
+}

@@ -3,6 +3,7 @@ dist/
 web/node_modules/
 web/.next/
 web/out/
+web/.source/
 *.log
 .DS_Store
 .env

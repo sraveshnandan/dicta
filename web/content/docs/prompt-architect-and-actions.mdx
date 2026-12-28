@@ -1,0 +1,32 @@
+---
+title: Prompt Architect & Voice Actions
+description: Turn rambling speech into structured Goal / Context / Constraints prompts, match browser tabs automatically, and trigger webhooks or Markdown appends.
+---
+
+## Prompt Architect Mode
+
+Switch to **Architect** in **Personalize -> Style** (or let **Auto-Tone Matching** detect your editor/browser tab automatically) to turn unstructured speech into an actionable engineering prompt:
+
+- **Input**: *"hey so um refactor the retry logic in groq dot js to handle 429 rate limits and uh fall back to whisper large v3 actually keep the timeout at 15 seconds"*
+- **Output**:
+  ```text
+  Goal: Refactor retry logic in groq.js to handle HTTP 429 rate limits.
+  Context: Fall back to whisper-large-v3 on 429 or 5xx responses.
+  Constraints: Preserve 15s request timeout.
+  ```
+
+## Browser Tab & App Presets
+
+When **Screen Context Awareness** and **Auto-Tone Matching** are enabled, Dicta inspects your foreground window title and active browser domain to apply matching style rules automatically:
+
+- **Coding IDEs & Agents** (T3 Code, Cursor, VS Code, Terminal) -> concise technical / Architect style
+- **Email** (Gmail, Outlook) -> structured greetings & paragraphs
+- **Chat** (Slack, Discord, Messages) -> crisp, conversational tone
+
+## Voice Actions (`src/main/actions.js`)
+
+Voice Actions let spoken trigger phrases run local or HTTP side effects right from dictation:
+
+1. **Markdown File Append**: Say a configured trigger (e.g. *"log to daily note ..."*) to append timestamped Markdown entries directly to a local file (such as an Obsidian vault note).
+2. **HTTP Webhook**: Post JSON payloads (`text`, `mode`, `timestamp`, `app`) to any local or remote webhook endpoint (e.g., n8n, Zapier, Slack incoming webhook, or a local dev server).
+3. **Custom Shell / Script Trigger**: Run local automation scripts when specific command phrases are spoken.

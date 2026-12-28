@@ -1,0 +1,41 @@
+---
+title: Troubleshooting & FAQ
+description: Answers to every common question about installation, permissions, shortcuts, Groq rate limits, offline models, and updates.
+---
+
+## General & Pricing
+
+### Is Dicta really free?
+Yes. Dicta is 100% open source under the **MIT License**. You bring your own free Groq API key (which includes **28,800 seconds / 8 hours** of Whisper audio per day) or run `whisper.cpp` locally at zero cost.
+
+### Does Dicta work without an internet connection?
+Yes. Enable **Offline Fallback (`whisper.cpp`)** in **Settings -> Offline & Models**, download a GGML model (such as `ggml-base.en`), and Dicta will transcribe completely offline.
+
+---
+
+## Shortcuts, Audio & Paste
+
+### Auto-paste didn't type anything on Linux Wayland
+Make sure both `wl-clipboard` (`wl-copy`) and `wtype` are installed in your `$PATH`. You can check **Settings -> Diagnostics / Platform Capabilities** (`platform:caps`) inside Dicta to verify which paste driver is active.
+
+### My first word gets cut off when I press the hotkey
+Enable **Always-Warm Mic** in **Settings -> Audio**. It keeps your microphone stream primed in muted standby so recording starts in `0ms`.
+
+### My speech is very quiet in a shared room
+Enable **Whisper Mode** in **Settings -> Audio**. It applies a `3x` gain boost and compressor to soft speech.
+
+### I want my original clipboard back after dictating
+Enable **Restore Previous Clipboard** in **Settings -> Paste & Behavior**. Dicta snapshots your clipboard before pasting and restores it right after.
+
+---
+
+## API, Rate Limits & Updates
+
+### What happens if I hit a Groq HTTP 429 rate limit?
+`src/main/groq.js` automatically retries with backoff and, if **Offline Fallback (`whisper.cpp`)** is enabled, falls back to your local `whisper.cpp` model so your dictation is never lost.
+
+### How do updates work?
+Dicta checks GitHub Releases automatically (`updater:check`, `updater:download`, `updater:install`) and prompts or installs updates cleanly without losing your encrypted key, dictionary, or history.
+
+### Where can I report a bug or request a feature?
+Open an issue on [github.com/sraveshnandan/dicta/issues](https://github.com/sraveshnandan/dicta/issues).

@@ -1,0 +1,38 @@
+---
+title: Platforms, Shortcuts & Auto-Paste
+description: Cross-platform drivers for Linux Wayland/Hyprland, Linux X11, Windows 10/11, and macOS.
+---
+
+Dicta adapts its clipboard and simulated-paste backend (`src/main/platform.js`) to the exact display server and OS you are running.
+
+<PlatformMatrix />
+
+## Default Global Shortcuts
+
+Customize all shortcuts anytime under **Settings -> Shortcuts**:
+
+| Action | Default Shortcut | Notes |
+| --- | --- | --- |
+| **Start / Stop Dictation** | `Ctrl+Shift+Space` | Works globally even when Dicta is minimized to tray |
+| **Search Commands (App)** | `Ctrl+K` | Quick command palette inside the Workspace |
+
+## Linux Wayland & Hyprland Notes
+
+On Wayland (including Hyprland, Sway, and Omarchy), Electron cannot inject keystrokes directly through X11. Dicta detects `WAYLAND_DISPLAY` automatically and uses:
+
+1. `wl-copy` to place the polished transcript on the Wayland clipboard.
+2. `wtype` to send `Ctrl+Shift+V` when a terminal emulator is focused, or `Ctrl+V` in browsers, editors, and chat apps.
+
+Install both packages on Arch/Omarchy or Ubuntu/Debian:
+
+```bash
+# Arch / Manjaro / Omarchy
+sudo pacman -S wl-clipboard wtype
+
+# Ubuntu / Debian
+sudo apt install wl-clipboard wtype
+```
+
+## macOS Accessibility Permission
+
+On macOS, grant **Accessibility** and **Microphone** access to Dicta in **System Settings -> Privacy & Security** so `osascript` / Accessibility can paste at your cursor.

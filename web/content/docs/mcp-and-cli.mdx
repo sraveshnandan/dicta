@@ -1,0 +1,42 @@
+---
+title: MCP Server & CLI (dicta mcp)
+description: Connect Claude Code, Cursor, or T3 Code to your recent dictations, meeting summaries, and style profile over stdio MCP.
+---
+
+Dicta ships with a built-in CLI (`bin/dicta-cli.js`) and a local **Model Context Protocol (MCP)** stdio server (`src/mcp/server.js`) so AI coding agents can read your voice context directly.
+
+## Connecting to Claude Code, Cursor, or T3 Code
+
+Add Dicta to your agent's `mcpServers` configuration:
+
+```json
+{
+  "mcpServers": {
+    "dicta": {
+      "command": "npx",
+      "args": ["-y", "dicta", "mcp"]
+    }
+  }
+}
+```
+
+## Available MCP Tools (`dicta-mcp` v1.4.0)
+
+| Tool Name | Arguments | Description |
+| --- | --- | --- |
+| `dicta_get_recent_dictations` | `limit`, `mode` | Returns recent dictations (with timestamps, mode, raw/cleaned text) |
+| `dicta_list_notes` | `limit` | Lists saved Notes & AI-generated meeting summaries |
+| `dicta_search_history` | `query`, `limit` | Full-text search across local dictation history |
+| `dicta_get_style_profile` | `{}` | Returns active style mode, custom modes, dictionary, and style memory |
+
+## CLI Commands (`dicta`)
+
+Run any of these directly in your terminal:
+
+```bash
+dicta recent [--limit 10] [--mode architect]   # Print recent dictations as JSON
+dicta notes [--limit 10]                       # Print saved notes & meeting summaries
+dicta search <query>                           # Search dictation history
+dicta profile                                  # Show active mode & style memory
+dicta mcp                                      # Start stdio MCP server
+```

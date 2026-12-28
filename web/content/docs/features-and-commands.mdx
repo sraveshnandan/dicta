@@ -1,0 +1,45 @@
+---
+title: Modes, Highlight & Speak & Snippets
+description: Live Glass Pill filler removal, Highlight & Speak in-place editing, voice commands, dynamic snippets, dictionary, and meeting notes.
+---
+
+## Live Apple Glass Pill
+
+While recording, Dicta displays a compact, always-on-top frosted glass capsule (`src/renderer/pill.html`):
+
+- **Word-by-word rolling preview**: Words stream into the pill as you speak.
+- **Live filler-word removal**: Spoken fillers (`um`, `uh`, `like`, `you know`) are highlighted, struck through, and collapsed smoothly before final paste.
+- **Whisper Mode**: Boosts quiet speech (`3x` gain + soft compressor) for shared offices or late-night work.
+
+## Highlight & Speak (Voice-Edit Selected Text)
+
+Enable **Voice-Edit Selected Text (Highlight & Speak)** in Settings to rewrite existing text anywhere on your computer:
+
+1. Highlight a paragraph, email draft, or code snippet in any app.
+2. Trigger your dictation shortcut.
+3. Speak an edit command such as:
+   - *"Make this concise and bulleted"*
+   - *"Fix grammar and make the tone friendly"*
+   - *"Convert this into a TypeScript interface"*
+4. Dicta sends the highlighted selection + your spoken instruction to the polish model and pastes the rewritten result directly over your selection.
+
+## Spoken Formatting Commands
+
+Speak these phrases at the end of a dictation to control formatting automatically:
+
+- `"new line"` -> inserts `\n`
+- `"new paragraph"` -> inserts `\n\n`
+- `"press enter"` -> simulates `Enter` after pasting
+
+## Dynamic Snippets (`src/main/snippets.js`)
+
+Create trigger phrases in **Personalize -> Snippets** that expand variables dynamically:
+
+- `{{date}}` — current local date
+- `{{time}}` — current local time
+- `{{app}}` — active foreground application name
+- `{{clipboard}}` — current clipboard text
+
+## Bot-Free Meeting Notes
+
+Open **Notes** in the Dicta Workspace to record microphone + system loopback audio without inviting any meeting bot. Once stopped, click **Summarize** (`notes:summarize`) to generate structured **Summary** and **Action Items** locally.
