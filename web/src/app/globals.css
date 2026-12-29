@@ -2135,7 +2135,7 @@
   isolation: isolate;
   width: min(100%, 1280px);
   margin: 0 auto;
-  padding: clamp(60px, 8vw, 112px) clamp(20px, 4vw, 48px) 72px;
+  padding: clamp(92px, 10vw, 116px) clamp(20px, 4vw, 48px) 72px;
   position: relative;
 }
 .landing-hero-grid {
@@ -2316,7 +2316,7 @@
 }
 @media (max-width: 959px) {
   .landing-hero {
-    padding: 60px 16px 48px;
+    padding: 92px 16px 48px;
   }
   .landing-description {
     margin-top: 24px;
