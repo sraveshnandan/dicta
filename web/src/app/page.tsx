@@ -9,6 +9,7 @@ import {
   OpenBotPillarsSection,
   OpenBotDownloadSection,
 } from '../components/openbot/LandingSections';
+import { OpenBotHowItWorksSection } from '../components/openbot/HowItWorksWebGL';
 
 export default function HomePage() {
   return (
@@ -17,6 +18,7 @@ export default function HomePage() {
 
       <main>
         <OpenBotHeroSection />
+        <OpenBotHowItWorksSection />
         <OpenBotMachineSection />
         <OpenBotFeaturesSection />
         <OpenBotPricingSection />
