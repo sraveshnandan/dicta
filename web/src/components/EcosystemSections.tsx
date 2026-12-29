@@ -26,6 +26,7 @@ import { Reveal, CountUp } from './Reveal';
 import GitHubStarButton from './GitHubStarButton';
 import BorderGlow from './reactbits/BorderGlow';
 import SpotlightCard from './reactbits/SpotlightCard';
+import { ScrollRevealSkel } from './openbot/Canvases';
 
 const WORKSPACE_LOGOS = [
   { name: 'VS Code', icon: Code2 },
@@ -467,133 +468,208 @@ export function DeveloperMcpSection() {
 
 export function ComparisonSection() {
   const [activeTab, setActiveTab] = useState<'t3code' | 'gmail' | 'messages'>('t3code');
-  const DEMOS = {
+  const DEMOS: Record<
+    't3code' | 'gmail' | 'messages',
+    {
+      label: string;
+      icon: typeof Terminal;
+      tone: string;
+      stats: string;
+      rawParts: Array<{ text: string; removed?: boolean }>;
+      cleaned: string;
+      tags: string[];
+    }
+  > = {
     t3code: {
       label: 'T3 Code (Architect)',
-      raw: 'hey so um refactor the retry logic in groq dot js to handle 429 rate limits and uh fall back to whisper large v3 actually keep the timeout at 15 seconds',
-      cleaned: 'Goal: Refactor retry logic in groq.js to handle HTTP 429 rate limits.\nContext: Fall back to whisper-large-v3 on 429 or 5xx responses.\nConstraints: Preserve 15s request timeout.',
+      icon: Terminal,
+      tone: 'Prompt Architect',
+      stats: '340ms · 3 fillers swept',
+      rawParts: [
+        { text: 'hey so ' },
+        { text: 'um', removed: true },
+        { text: ' refactor the retry logic in groq ' },
+        { text: 'dot js', removed: true },
+        { text: ' to handle 429 rate limits and ' },
+        { text: 'uh', removed: true },
+        { text: ' fall back to whisper large v3 ' },
+        { text: 'actually', removed: true },
+        { text: ' keep the timeout at 15 seconds' },
+      ],
+      cleaned:
+        'Goal: Refactor retry logic in groq.js to handle HTTP 429 rate limits.\nContext: Fall back to whisper-large-v3 on 429 or 5xx responses.\nConstraints: Preserve 15s request timeout.',
+      tags: ['Filler sweep', 'Symbol casing', 'Architect format'],
     },
     gmail: {
       label: 'Gmail',
-      raw: 'hey hana um three things for the offsite one book the bus for eight make that nine am two send the menu three confirm dietary notes',
-      cleaned: 'Hi Hana,\n\nThree updates for the offsite:\n1. Book the bus for 9:00 AM\n2. Send over the menu\n3. Confirm dietary notes',
+      icon: Mail,
+      tone: 'Structured Email',
+      stats: '310ms · 1 backtrack fixed',
+      rawParts: [
+        { text: 'hey hana ' },
+        { text: 'um', removed: true },
+        { text: ' three things for the offsite one book the bus for ' },
+        { text: 'eight make that', removed: true },
+        { text: ' nine am two send the menu three confirm dietary notes' },
+      ],
+      cleaned:
+        'Hi Hana,\n\nThree updates for the offsite:\n1. Book the bus for 9:00 AM\n2. Send over the menu\n3. Confirm dietary notes',
+      tags: ['Backtrack fix', 'Numbered list', 'Email tone'],
     },
     messages: {
       label: 'Messages',
-      raw: 'oh and no onions um im like ten minutes out',
+      icon: MessageSquare,
+      tone: 'Casual Chat',
+      stats: '260ms · 2 fillers swept',
+      rawParts: [
+        { text: 'oh and no onions ' },
+        { text: 'um', removed: true },
+        { text: ' ' },
+        { text: 'im like', removed: true },
+        { text: ' ten minutes out' },
+      ],
       cleaned: 'Oh, and no onions. I’m 10 minutes out.',
+      tags: ['Filler sweep', 'Natural punctuation', 'Casual tone'],
     },
   };
   const current = DEMOS[activeTab];
 
+  const TIERS = [
+    {
+      name: 'Built-in OS Dictation',
+      tag: 'BASIC STT',
+      price: '$0',
+      period: 'OS built-in',
+      featured: false,
+      rows: [
+        { ok: false, text: 'Live filler & backtrack removal' },
+        { ok: false, text: 'Prompt Architect & Voice Actions' },
+        { ok: false, text: 'Local whisper.cpp offline fallback' },
+        { ok: false, text: 'Local MCP server for coding agents' },
+      ],
+    },
+    {
+      name: 'Closed-Source Tools',
+      tag: 'SUBSCRIPTION',
+      price: '$10-19',
+      period: '/ month ($120-$228/yr)',
+      featured: false,
+      rows: [
+        { ok: true, text: 'Filler removal & punctuation' },
+        { ok: false, text: 'Prompt Architect & Voice Actions' },
+        { ok: false, text: '100% offline local whisper.cpp' },
+        { ok: false, text: 'Local MCP server (dicta mcp)' },
+      ],
+    },
+    {
+      name: 'Dicta',
+      tag: 'MIT OPEN SOURCE',
+      price: '$0',
+      period: 'forever · BYOK or local',
+      featured: true,
+      rows: [
+        { ok: true, text: 'Live filler & backtrack sweep' },
+        { ok: true, text: 'Prompt Architect & Voice Actions' },
+        { ok: true, text: '100% offline whisper.cpp GGUF' },
+        { ok: true, text: 'Local MCP server (dicta mcp)' },
+      ],
+    },
+  ];
+
   return (
     <section className="landing-section">
-      <div className="ob-eyebrow">OS DICTATION VS. PAID TOOLS VS. DICTA</div>
-      <h2 className="ob-h2">
-        Built-in dictation types what it hears.<br />Dicta types what you meant.
-      </h2>
-      <p className="ob-lead">
-        Compare raw OS speech-to-text, paid $19/mo subscriptions, and Dicta ($0 MIT open source).
-      </p>
+      <ScrollRevealSkel>
+        <div className="ob-eyebrow">OS DICTATION VS. PAID TOOLS VS. DICTA</div>
+        <h2 className="ob-h2">
+          Built-in dictation types what it hears.<br />Dicta types what you meant.
+        </h2>
+        <p className="ob-lead">
+          Compare raw OS speech-to-text, paid $19/mo subscriptions, and Dicta ($0 MIT open source).
+        </p>
 
-      <Reveal>
-        <div style={{ marginTop: 'clamp(32px, 4vw, 52px)' }}>
-          <BorderGlow
-            glowColor="268 85 72"
-            colors={['#a46cf5', '#7ae582', '#60a5fa']}
-            backgroundColor="#141417"
-            borderRadius={28}
-            glowRadius={42}
-            glowIntensity={0.95}
-            animated={true}
-          >
-            <div style={{ padding: 'clamp(20px, 3vw, 32px)' }}>
-              <div className="ob-compare-top">
-                <div className="ob-compare-tabs" role="tablist" aria-label="Comparison examples">
-                  {(Object.keys(DEMOS) as Array<keyof typeof DEMOS>).map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === key}
-                      onClick={() => setActiveTab(key)}
-                      className={`ob-compare-tab ${activeTab === key ? 'is-active' : ''}`}
-                    >
-                      {DEMOS[key].label}
-                    </button>
-                  ))}
-                </div>
-                <span className="ob-compare-kicker">INTERACTIVE COMPARISON</span>
+        <div className="ob-cmp-shell">
+          <div className="ob-cmp-toolbar">
+            <div className="ob-compare-tabs" role="tablist" aria-label="Comparison examples">
+              {(Object.keys(DEMOS) as Array<keyof typeof DEMOS>).map((key) => {
+                const TabIcon = DEMOS[key].icon;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === key}
+                    onClick={() => setActiveTab(key)}
+                    className={`ob-compare-tab ${activeTab === key ? 'is-active' : ''}`}
+                  >
+                    <TabIcon size={13} />
+                    {DEMOS[key].label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="ob-cmp-stats">{current.stats}</span>
+          </div>
+
+          <div className="ob-cmp-diff-grid">
+            <div className="ob-cmp-pane ob-cmp-pane-raw">
+              <div className="ob-cmp-pane-head">
+                <span className="ob-cmp-pane-title">BUILT-IN OS DICTATION</span>
+                <span className="ob-cmp-chip-bad">RAW STREAM</span>
               </div>
+              <p className="ob-cmp-raw-text">
+                {current.rawParts.map((part, i) =>
+                  part.removed ? (
+                    <span key={i} className="ob-cmp-del">
+                      {part.text}
+                    </span>
+                  ) : (
+                    <span key={i}>{part.text}</span>
+                  )
+                )}
+              </p>
+            </div>
 
-              <div className="ob-compare-panes">
-                <SpotlightCard
-                  spotlightColor="rgba(255, 255, 255, 0.14)"
-                  spotlightSize={280}
-                  borderGlow={0.6}
-                  style={{ padding: '18px 20px', borderRadius: 18, background: '#101013' }}
-                >
-                  <div className="ob-compare-pane-label">BUILT-IN OS DICTATION</div>
-                  <p className="ob-compare-raw">{current.raw}</p>
-                </SpotlightCard>
-
-                <SpotlightCard
-                  spotlightColor="rgba(164, 108, 245, 0.28)"
-                  spotlightSize={320}
-                  borderGlow={0.95}
-                  ambient={true}
-                  style={{ padding: '18px 20px', borderRadius: 18, background: '#12101a' }}
-                >
-                  <div className="ob-compare-pane-label is-dicta">DICTA (AI POLISH + ARCHITECT)</div>
-                  <pre className="ob-compare-cleaned">{current.cleaned}</pre>
-                </SpotlightCard>
+            <div className="ob-cmp-pane ob-cmp-pane-clean">
+              <div className="ob-cmp-pane-head">
+                <span className="ob-cmp-pane-title is-dicta">DICTA · {current.tone.toUpperCase()}</span>
+                <span className="ob-cmp-chip-good">PASTE READY</span>
               </div>
-
-              <div className="ob-compare-matrix">
-                <SpotlightCard
-                  spotlightColor="rgba(255, 255, 255, 0.12)"
-                  spotlightSize={220}
-                  borderGlow={0.45}
-                  style={{ padding: '16px 18px', borderRadius: 16, background: '#101013' }}
-                >
-                  <div className="ob-compare-col-title">Built-in OS Dictation</div>
-                  <div className="ob-compare-col-price">$0 · Basic</div>
-                  <p style={{ margin: '8px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--ob-text-secondary)' }}>
-                    $0, but no filler removal, no backtracking, no Prompt Architect, and no coding-agent MCP.
-                  </p>
-                </SpotlightCard>
-
-                <SpotlightCard
-                  spotlightColor="rgba(255, 255, 255, 0.12)"
-                  spotlightSize={220}
-                  borderGlow={0.45}
-                  style={{ padding: '16px 18px', borderRadius: 16, background: '#101013' }}
-                >
-                  <div className="ob-compare-col-title">Closed-Source Tools</div>
-                  <div className="ob-compare-col-price">$10–$19 / mo</div>
-                  <p style={{ margin: '8px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--ob-text-secondary)' }}>
-                    $120 to $228/year or 2,000-word free cap, cloud lock-in, and closed source.
-                  </p>
-                </SpotlightCard>
-
-                <SpotlightCard
-                  spotlightColor="rgba(164, 108, 245, 0.28)"
-                  spotlightSize={240}
-                  borderGlow={0.95}
-                  ambient={true}
-                  style={{ padding: '16px 18px', borderRadius: 16, background: '#13111c' }}
-                >
-                  <div className="ob-compare-col-title">Dicta (MIT Open Source)</div>
-                  <div className="ob-compare-col-price">$0 forever</div>
-                  <p style={{ margin: '8px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--ob-text-secondary)' }}>
-                    BYOK Groq (28,800s/day free) + 100% offline whisper.cpp, Prompt Architect, Voice Actions &amp; local MCP.
-                  </p>
-                </SpotlightCard>
+              <pre className="ob-compare-cleaned">{current.cleaned}</pre>
+              <div className="ob-cmp-tags">
+                {current.tags.map((tag) => (
+                  <span key={tag} className="ob-cmp-tag">
+                    <Check size={11} />
+                    {tag}
+                  </span>
+                ))}
               </div>
             </div>
-          </BorderGlow>
+          </div>
+
+          <div className="ob-cmp-tiers">
+            {TIERS.map((tier) => (
+              <div key={tier.name} className={`ob-cmp-tier${tier.featured ? ' is-featured' : ''}`}>
+                <div className="ob-cmp-tier-top">
+                  <span className="ob-cmp-tier-tag">{tier.tag}</span>
+                  <div className="ob-cmp-tier-name">{tier.name}</div>
+                  <div className="ob-cmp-tier-price-row">
+                    <span className="ob-cmp-tier-price">{tier.price}</span>
+                    <span className="ob-cmp-tier-period">{tier.period}</span>
+                  </div>
+                </div>
+                <ul className="ob-cmp-tier-list">
+                  {tier.rows.map((row) => (
+                    <li key={row.text} className={row.ok ? 'is-ok' : 'is-no'}>
+                      {row.ok ? <Check size={14} /> : <X size={14} />}
+                      <span>{row.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
-      </Reveal>
+      </ScrollRevealSkel>
     </section>
   );
 }

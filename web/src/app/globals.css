@@ -4991,3 +4991,212 @@
     gap: 28px;
   }
 }
+
+/* ── Polished Comparison Diff & Capability Matrix (.ob-cmp-*) ──────────────── */
+.ob-cmp-shell {
+  margin-top: clamp(28px, 4vw, 44px);
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #141416;
+  padding: clamp(18px, 3vw, 28px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.ob-cmp-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ob-cmp-toolbar .ob-compare-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ob-cmp-stats {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: #8c8c96;
+}
+.ob-cmp-diff-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.ob-cmp-pane {
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ob-cmp-pane-raw {
+  background: #0f0f12;
+}
+.ob-cmp-pane-clean {
+  background: radial-gradient(90% 140px at 50% 0%, rgba(164, 108, 245, 0.12), transparent 70%), #121119;
+  border-color: rgba(164, 108, 245, 0.3);
+}
+.ob-cmp-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ob-cmp-pane-title {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  color: #8c8c96;
+}
+.ob-cmp-pane-title.is-dicta {
+  color: #cfa7ff;
+}
+.ob-cmp-chip-bad,
+.ob-cmp-chip-good {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+.ob-cmp-chip-bad {
+  background: rgba(255, 255, 255, 0.06);
+  color: #8c8c96;
+}
+.ob-cmp-chip-good {
+  background: rgba(95, 211, 132, 0.15);
+  color: #6ee694;
+}
+.ob-cmp-raw-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #a4a4ae;
+}
+.ob-cmp-del {
+  display: inline-block;
+  padding: 0 5px;
+  margin: 0 2px;
+  border-radius: 5px;
+  background: rgba(255, 90, 61, 0.16);
+  color: #ff8670;
+  text-decoration: line-through;
+  text-decoration-color: rgba(255, 90, 61, 0.75);
+}
+.ob-cmp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.ob-cmp-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #6ee694;
+  background: rgba(95, 211, 132, 0.1);
+  border: 1px solid rgba(95, 211, 132, 0.22);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+.ob-cmp-tiers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.ob-cmp-tier {
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0f0f12;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ob-cmp-tier.is-featured {
+  border-color: rgba(164, 108, 245, 0.45);
+  background: radial-gradient(100% 130px at 50% 0%, rgba(164, 108, 245, 0.14), transparent 72%), #13121b;
+}
+.ob-cmp-tier-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #7c7c88;
+}
+.ob-cmp-tier.is-featured .ob-cmp-tier-tag {
+  color: #cfa7ff;
+}
+.ob-cmp-tier-name {
+  margin-top: 6px;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: #f4f4f6;
+}
+.ob-cmp-tier-price-row {
+  margin-top: 6px;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.ob-cmp-tier-price {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+  color: #f4f4f6;
+}
+.ob-cmp-tier.is-featured .ob-cmp-tier-price {
+  color: #6ee694;
+}
+.ob-cmp-tier-period {
+  font-size: 12px;
+  color: #8c8c96;
+}
+.ob-cmp-tier-list {
+  list-style: none;
+  margin: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 13px;
+}
+.ob-cmp-tier-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ob-cmp-tier-list li.is-ok {
+  color: #d4d4dc;
+}
+.ob-cmp-tier-list li.is-ok svg {
+  color: #5fd384;
+  flex-shrink: 0;
+}
+.ob-cmp-tier-list li.is-no {
+  color: #6e6e78;
+}
+.ob-cmp-tier-list li.is-no svg {
+  color: #565660;
+  flex-shrink: 0;
+}
+@media (max-width: 900px) {
+  .ob-cmp-diff-grid,
+  .ob-cmp-tiers {
+    grid-template-columns: 1fr;
+  }
+}
