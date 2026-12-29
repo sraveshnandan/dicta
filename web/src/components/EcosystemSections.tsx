@@ -26,6 +26,7 @@ import { Reveal, CountUp } from './Reveal';
 import GitHubStarButton from './GitHubStarButton';
 import BorderGlow from './reactbits/BorderGlow';
 import SpotlightCard from './reactbits/SpotlightCard';
+import { ScrollRevealSkel } from './openbot/Canvases';
 
 const WORKSPACE_LOGOS = [
   { name: 'VS Code', icon: Code2 },
@@ -466,134 +467,205 @@ export function DeveloperMcpSection() {
 }
 
 export function ComparisonSection() {
-  const [activeTab, setActiveTab] = useState<'t3code' | 'gmail' | 'messages'>('t3code');
-  const DEMOS = {
-    t3code: {
-      label: 'T3 Code (Architect)',
-      raw: 'hey so um refactor the retry logic in groq dot js to handle 429 rate limits and uh fall back to whisper large v3 actually keep the timeout at 15 seconds',
-      cleaned: 'Goal: Refactor retry logic in groq.js to handle HTTP 429 rate limits.\nContext: Fall back to whisper-large-v3 on 429 or 5xx responses.\nConstraints: Preserve 15s request timeout.',
-    },
-    gmail: {
-      label: 'Gmail',
-      raw: 'hey hana um three things for the offsite one book the bus for eight make that nine am two send the menu three confirm dietary notes',
-      cleaned: 'Hi Hana,\n\nThree updates for the offsite:\n1. Book the bus for 9:00 AM\n2. Send over the menu\n3. Confirm dietary notes',
-    },
-    messages: {
-      label: 'Messages',
-      raw: 'oh and no onions um im like ten minutes out',
-      cleaned: 'Oh, and no onions. I’m 10 minutes out.',
-    },
+  const [splitPct, setSplitPct] = useState(52);
+  const [hasInteracted, setHasInteracted] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+
+  // Subtle idle breathing glide until the user drags or uses arrow keys
+  const reducedMotion = useReducedMotion();
+  useRef<number>(0);
+
+  // Gentle auto-sweep when untouched
+  const animRef = useRef<number | null>(null);
+  const startRef = useRef<number>(0);
+  const startAutoSweep = (el: HTMLDivElement | null) => {
+    if (!el || hasInteracted || reducedMotion || animRef.current !== null) return;
+    startRef.current = performance.now();
+    const tick = (now: number) => {
+      if (hasInteracted) {
+        animRef.current = null;
+        return;
+      }
+      const t = (now - startRef.current) * 0.001;
+      // Smoothly sweep between 22% and 78%
+      const pct = 50 + Math.sin(t * 0.95) * 28;
+      setSplitPct(pct);
+      animRef.current = requestAnimationFrame(tick);
+    };
+    animRef.current = requestAnimationFrame(tick);
   };
-  const current = DEMOS[activeTab];
+
+  const updateFromClientX = (clientX: number) => {
+    const el = stageRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const pct = ((clientX - rect.left) / Math.max(1, rect.width)) * 100;
+    setSplitPct(Math.max(4, Math.min(96, pct)));
+  };
+
+  const stopAutoSweep = () => {
+    setHasInteracted(true);
+    if (animRef.current !== null) {
+      cancelAnimationFrame(animRef.current);
+      animRef.current = null;
+    }
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    stopAutoSweep();
+    setIsDragging(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    updateFromClientX(e.clientX);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging) return;
+    updateFromClientX(e.clientX);
+  };
+
+  const handlePointerUp = () => {
+    setIsDragging(false);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stopAutoSweep();
+      setSplitPct((p) => Math.max(4, p - 5));
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stopAutoSweep();
+      setSplitPct((p) => Math.min(96, p + 5));
+    }
+  };
+
+  const ROWS = [
+    {
+      title: 'T3 Code (Architect)',
+      before: 'hey so um refactor retry dot js uh keep timeout 15s',
+      after: 'Goal: Refactor retry in groq.js · HTTP 429 · 15s timeout',
+    },
+    {
+      title: 'Gmail',
+      before: 'three things um book bus for eight make that nine am',
+      after: '1. Book bus 9:00 AM · 2. Send menu · 3. Confirm notes',
+    },
+    {
+      title: 'Messages',
+      before: 'oh and no onions um im like ten minutes out',
+      after: 'Oh, and no onions. I’m 10 minutes out.',
+    },
+    {
+      title: 'Dicta MCP',
+      before: 'no shared voice context for Claude Code or Cursor',
+      after: 'Live voice context exposed via npx -y dicta mcp',
+    },
+  ];
 
   return (
-    <section className="landing-section">
-      <div className="ob-eyebrow">OS DICTATION VS. PAID TOOLS VS. DICTA</div>
-      <h2 className="ob-h2">
-        Built-in dictation types what it hears.<br />Dicta types what you meant.
-      </h2>
-      <p className="ob-lead">
-        Compare raw OS speech-to-text, paid $19/mo subscriptions, and Dicta ($0 MIT open source).
-      </p>
+    <section className="landing-section ob-wipe-section" aria-labelledby="compare-title">
+      <ScrollRevealSkel>
+        <div className="ob-wipe-layout">
+          <div className="ob-wipe-copy">
+            <div className="ob-eyebrow">OS DICTATION VS. DICTA</div>
+            <h2 id="compare-title" className="ob-h2">
+              Drag the divider.<br />Watch your voice<br />clean itself up.
+            </h2>
+            <p className="ob-lead">
+              Built-in dictation types raw filler and backtracks. Dicta sweeps them out, structures your intent, and pastes clean text in ~340ms.
+            </p>
 
-      <Reveal>
-        <div style={{ marginTop: 'clamp(32px, 4vw, 52px)' }}>
-          <BorderGlow
-            glowColor="268 85 72"
-            colors={['#a46cf5', '#7ae582', '#60a5fa']}
-            backgroundColor="#141417"
-            borderRadius={28}
-            glowRadius={42}
-            glowIntensity={0.95}
-            animated={true}
-          >
-            <div style={{ padding: 'clamp(20px, 3vw, 32px)' }}>
-              <div className="ob-compare-top">
-                <div className="ob-compare-tabs" role="tablist" aria-label="Comparison examples">
-                  {(Object.keys(DEMOS) as Array<keyof typeof DEMOS>).map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeTab === key}
-                      onClick={() => setActiveTab(key)}
-                      className={`ob-compare-tab ${activeTab === key ? 'is-active' : ''}`}
-                    >
-                      {DEMOS[key].label}
-                    </button>
-                  ))}
-                </div>
-                <span className="ob-compare-kicker">INTERACTIVE COMPARISON</span>
+            <div className="ob-wipe-metrics">
+              <div className="ob-wipe-metric-card">
+                <div className="ob-wipe-metric-val">340 ms</div>
+                <div className="ob-wipe-metric-sub">end-to-end polish &amp; paste</div>
               </div>
-
-              <div className="ob-compare-panes">
-                <SpotlightCard
-                  spotlightColor="rgba(255, 255, 255, 0.14)"
-                  spotlightSize={280}
-                  borderGlow={0.6}
-                  style={{ padding: '18px 20px', borderRadius: 18, background: '#101013' }}
-                >
-                  <div className="ob-compare-pane-label">BUILT-IN OS DICTATION</div>
-                  <p className="ob-compare-raw">{current.raw}</p>
-                </SpotlightCard>
-
-                <SpotlightCard
-                  spotlightColor="rgba(164, 108, 245, 0.28)"
-                  spotlightSize={320}
-                  borderGlow={0.95}
-                  ambient={true}
-                  style={{ padding: '18px 20px', borderRadius: 18, background: '#12101a' }}
-                >
-                  <div className="ob-compare-pane-label is-dicta">DICTA (AI POLISH + ARCHITECT)</div>
-                  <pre className="ob-compare-cleaned">{current.cleaned}</pre>
-                </SpotlightCard>
-              </div>
-
-              <div className="ob-compare-matrix">
-                <SpotlightCard
-                  spotlightColor="rgba(255, 255, 255, 0.12)"
-                  spotlightSize={220}
-                  borderGlow={0.45}
-                  style={{ padding: '16px 18px', borderRadius: 16, background: '#101013' }}
-                >
-                  <div className="ob-compare-col-title">Built-in OS Dictation</div>
-                  <div className="ob-compare-col-price">$0 · Basic</div>
-                  <p style={{ margin: '8px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--ob-text-secondary)' }}>
-                    $0, but no filler removal, no backtracking, no Prompt Architect, and no coding-agent MCP.
-                  </p>
-                </SpotlightCard>
-
-                <SpotlightCard
-                  spotlightColor="rgba(255, 255, 255, 0.12)"
-                  spotlightSize={220}
-                  borderGlow={0.45}
-                  style={{ padding: '16px 18px', borderRadius: 16, background: '#101013' }}
-                >
-                  <div className="ob-compare-col-title">Closed-Source Tools</div>
-                  <div className="ob-compare-col-price">$10–$19 / mo</div>
-                  <p style={{ margin: '8px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--ob-text-secondary)' }}>
-                    $120 to $228/year or 2,000-word free cap, cloud lock-in, and closed source.
-                  </p>
-                </SpotlightCard>
-
-                <SpotlightCard
-                  spotlightColor="rgba(164, 108, 245, 0.28)"
-                  spotlightSize={240}
-                  borderGlow={0.95}
-                  ambient={true}
-                  style={{ padding: '16px 18px', borderRadius: 16, background: '#13111c' }}
-                >
-                  <div className="ob-compare-col-title">Dicta (MIT Open Source)</div>
-                  <div className="ob-compare-col-price">$0 forever</div>
-                  <p style={{ margin: '8px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--ob-text-secondary)' }}>
-                    BYOK Groq (28,800s/day free) + 100% offline whisper.cpp, Prompt Architect, Voice Actions &amp; local MCP.
-                  </p>
-                </SpotlightCard>
+              <div className="ob-wipe-metric-card">
+                <div className="ob-wipe-metric-val">$0 → MIT</div>
+                <div className="ob-wipe-metric-sub">BYOK Groq or local whisper.cpp</div>
               </div>
             </div>
-          </BorderGlow>
+          </div>
+
+          <div className="ob-wipe-stage-col">
+            <div
+              ref={(node) => {
+                stageRef.current = node;
+                if (node) startAutoSweep(node);
+              }}
+              className={`ob-wipe-stage${isDragging ? ' is-dragging' : ''}`}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+            >
+              {/* Underlay: Before Dicta (Dark) */}
+              <div className="ob-wipe-layer ob-wipe-before" aria-hidden="true">
+                <div className="ob-wipe-layer-head">
+                  <span>Before Dicta</span>
+                  <span className="ob-wipe-pill">RAW OS STT</span>
+                </div>
+                <div className="ob-wipe-rows">
+                  {ROWS.map((row) => (
+                    <div key={row.title} className="ob-wipe-row">
+                      <span className="ob-wipe-dot-before" />
+                      <div>
+                        <div className="ob-wipe-row-title">{row.title}</div>
+                        <div className="ob-wipe-row-sub">{row.before}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Overlay: After Dicta (Crisp Light Wipe) */}
+              <div
+                className="ob-wipe-layer ob-wipe-after"
+                style={{ clipPath: `inset(0 ${(100 - splitPct).toFixed(2)}% 0 0)` }}
+              >
+                <div className="ob-wipe-layer-head">
+                  <span>After Dicta</span>
+                  <span className="ob-wipe-pill is-after">AI POLISHED</span>
+                </div>
+                <div className="ob-wipe-rows">
+                  {ROWS.map((row) => (
+                    <div key={row.title} className="ob-wipe-row">
+                      <span className="ob-wipe-check-after">
+                        <Check size={12} strokeWidth={2.8} />
+                      </span>
+                      <div>
+                        <div className="ob-wipe-row-title">{row.title}</div>
+                        <div className="ob-wipe-row-sub">{row.after}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Draggable Divider Line & Handle */}
+              <div className="ob-wipe-divider" style={{ left: `${splitPct.toFixed(2)}%` }}>
+                <button
+                  type="button"
+                  role="slider"
+                  aria-label="Before and after Dicta comparison divider"
+                  aria-valuemin={4}
+                  aria-valuemax={96}
+                  aria-valuenow={Math.round(splitPct)}
+                  className="ob-wipe-handle"
+                  onKeyDown={handleKeyDown}
+                >
+                  <span aria-hidden="true">↔</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="ob-wipe-hint">
+              ↔ Drag the divider, or focus it and use the arrow keys
+            </div>
+          </div>
         </div>
-      </Reveal>
+      </ScrollRevealSkel>
     </section>
   );
 }

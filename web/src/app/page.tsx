@@ -10,6 +10,7 @@ import {
   OpenBotDownloadSection,
 } from '../components/openbot/LandingSections';
 import { OpenBotHowItWorksSection } from '../components/openbot/HowItWorksWebGL';
+import { OpenBotDotMatrixSection } from '../components/openbot/DotMatrixShowcase';
 
 export default function HomePage() {
   return (
@@ -21,6 +22,7 @@ export default function HomePage() {
         <OpenBotHowItWorksSection />
         <OpenBotMachineSection />
         <OpenBotFeaturesSection />
+        <OpenBotDotMatrixSection />
         <OpenBotPricingSection />
         <OpenBotPillarsSection />
         <ComparisonSection />

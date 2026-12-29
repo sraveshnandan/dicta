@@ -1,0 +1,61 @@
+---
+title: Terms of Service
+description: MIT open-source licensing, Bring Your Own Key (BYOK) responsibilities, local model terms, AI output review, and disclaimers for Dicta.
+---
+
+*Effective Date: December 29, 2026 | License: MIT Open Source*
+
+> **Summary:** Dicta is free, open-source software under the **MIT License**. You own 100% of your content, bring your own Groq key (or run 100% offline local models), and are responsible for reviewing dictated output before sending or executing it.
+
+---
+
+## 1. Acceptance & Scope
+
+These Terms of Service ("Terms") govern your use of the Dicta desktop application, the `dicta` CLI, the local `dicta mcp` server, and the Dicta documentation website. By downloading, installing, or running Dicta, you agree to these Terms.
+
+---
+
+## 2. MIT Open-Source License
+
+Dicta's source code and binary releases are licensed under the [MIT License](https://github.com/sraveshnandan/dicta/blob/main/LICENSE). You are free to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the software for personal or commercial purposes, provided that the original copyright notice and MIT permission notice are included in all copies or substantial portions of the software.
+
+---
+
+## 3. Bring Your Own Key (BYOK) & Third-Party APIs
+
+- **Groq Cloud API:** When using cloud transcription or AI Polish, Dicta connects directly from your machine to Groq (`api.groq.com`) using your personal Groq API key. Your use of Groq is governed by [Groq's Terms of Use](https://groq.com/terms-of-use/), rate limits, and quota policies.
+- **Key Security:** You are solely responsible for safeguarding your API keys and any usage charges or quota consumption incurred under your credentials.
+- **User-Configured Webhooks & Agents:** Any external webhook endpoints or coding-agent clients (such as Claude Code, Cursor, or T3 Code) connected via `dicta mcp` are operated under your control and their respective terms.
+
+---
+
+## 4. Local Models & Hardware Resources
+
+If you choose Offline Mode, Dicta downloads and executes local speech or language models (such as `whisper.cpp` GGUF or `llama.cpp` weights) on your hardware. Those model weights remain subject to their respective upstream open-source or community model licenses, and performance depends on your local CPU, RAM, and GPU capabilities.
+
+---
+
+## 5. User Content & Mandatory Output Review
+
+- **100% Ownership:** You retain all rights, title, and ownership in your audio recordings, transcripts, Notes, Custom Dictionary entries, Snippets, and Style profiles. Dicta claims no license or rights over your content.
+- **Review Before Sending or Executing:** Automated speech recognition and LLM cleanup (including AI Polish and Prompt Architect) can occasionally mishear words, alter numbers, or generate unintended text. You are solely responsible for reviewing dictated output before sending emails, publishing messages, running terminal commands, committing code, or relying on text in medical, legal, financial, or safety-critical workflows.
+
+---
+
+## 6. Acceptable Use & Voice Actions
+
+You agree not to use Dicta, Voice Actions, clipboard automation, or meeting recording features to violate applicable laws (including wiretapping, two-party recording consent, or privacy statutes in your jurisdiction) or to trigger unauthorized automated actions against third-party systems.
+
+---
+
+## 7. Disclaimer of Warranties & Limitation of Liability
+
+IN ACCORDANCE WITH THE MIT LICENSE, THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE, INCLUDING LOSS OF DATA, CLIPBOARD CONTENTS, OR DOWNTIME OF THIRD-PARTY APIS.
+
+---
+
+## 8. Updates, Termination & Contact
+
+We may publish updates to Dicta and these Terms via [GitHub](https://github.com/sraveshnandan/dicta) and our [Changelog](/changelog). You may stop using Dicta at any time by uninstalling the application and deleting your local data folder. Questions regarding these Terms can be raised at [github.com/sraveshnandan/dicta/issues](https://github.com/sraveshnandan/dicta/issues).
