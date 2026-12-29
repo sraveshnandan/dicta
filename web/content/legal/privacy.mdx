@@ -1,0 +1,80 @@
+---
+title: Privacy Policy
+description: Dicta is local-first, MIT open-source voice dictation software with zero accounts, zero telemetry, and zero middleman servers.
+---
+
+*Effective Date: December 29, 2026 | Applies to Dicta Desktop v1.4.0+, CLI, and `dicta mcp`*
+
+> **At a glance:** Dicta has **zero user accounts**, **zero telemetry**, and **zero Dicta-hosted servers**. Your voice either stays 100% offline on your machine (`whisper.cpp`) or travels directly over HTTPS to Groq (`api.groq.com`) using your own personal API key.
+
+---
+
+## 1. Zero-Middleman Architecture
+
+Unlike subscription dictation platforms that route your voice through vendor-operated cloud servers, Dicta runs locally on your Windows, macOS, or Linux computer. Dicta does not operate any database, analytics collector, crash tracker, or audio relay server.
+
+Depending on the engine you choose in **Settings**, your voice data either stays strictly on your device (Offline Mode) or is sent directly from your computer to Groq over encrypted HTTPS using your own API key (BYOK Cloud Mode).
+
+---
+
+## 2. Audio Capture & Meeting Notes
+
+- **Explicit Trigger Only:** Dicta captures speech only when you press your configured global dictation shortcut (such as `Ctrl+Space` or `Shift+Space`) or click **Dictate**.
+- **Always-Warm Mic & 1.2s VAD:** When enabled, Always-Warm Mic keeps your OS audio input stream primed in memory so the first syllable is never clipped. Audio is never encoded or transmitted until you trigger dictation, and optional Voice Activity Detection (`1.2s` silence auto-stop) ends capture automatically when you stop speaking.
+- **Ephemeral In-Memory Buffers:** Dictation audio is captured into a `16kHz` mono PCM ring buffer in RAM, encoded to WAV synchronously on stop, and discarded from memory immediately after transcription completes.
+- **Bot-Free Meeting Notes:** When you manually start a recording in **Notes** (or drop an `.mp3`, `.wav`, `.m4a`, `.webm`, `.ogg`, or `.flac` file), Dicta captures microphone and system loopback audio locally to generate transcripts, summaries, and action items.
+
+---
+
+## 3. Local Offline Mode vs. BYOK Cloud Processing
+
+| Processing Mode | Where Audio Goes | Where AI Polish Runs | Network Traffic |
+| :--- | :--- | :--- | :--- |
+| **Offline (`whisper.cpp`)** | Stays in local RAM/CPU/GPU | Optional local `llama.cpp` or deterministic cleanup | Zero network requests (air-gapped) |
+| **BYOK Cloud (Groq)** | Direct HTTPS to `api.groq.com` with your key | Direct HTTPS to Groq Chat Completions (or Raw Mode) | Your machine to Groq only; no Dicta proxy |
+
+When using Groq Cloud Mode, your audio and optional style/dictionary prompts are governed by [Groq's Privacy Policy](https://groq.com/privacy-policy/) and the retention settings on your Groq Console account. Dicta does not receive or store copies of those requests.
+
+---
+
+## 4. App Context, Clipboard & OS Permissions
+
+| Capability | What Dicta Reads | Purpose |
+| :--- | :--- | :--- |
+| **Microphone** | Audio input while dictation or Notes is active | Speech-to-text transcription |
+| **Active App Name** | Focused window or process name locally | Selects tone (e.g., Technical in T3 Code, Email in Gmail) |
+| **Highlight & Speak** | Selected text only when Command Mode is triggered | Rewrites or answers about highlighted text in-place |
+| **Clipboard & Paste** | Temporarily swaps clipboard during paste, then restores it | Zero-click insertion via `wtype`, `xdotool`, `SendInput`, or `osascript` |
+| **System Loopback** | System audio output only during manual Notes recording | Bot-free meeting transcription |
+
+---
+
+## 5. Local Storage, Encryption & Incognito Mode
+
+- **Encrypted API Keys:** Your Groq API key is encrypted at rest using your operating system's credential store via Electron `safeStorage` (macOS Keychain, Windows DPAPI, or Linux Secret Service / `libsecret`).
+- **Local Workspace Data:** Dictation History, Notes, Custom Dictionary terms, Snippets (including dynamic variable templates), Style preferences, and Voice Actions are stored strictly in your local application data directory.
+- **Incognito Mode:** When Incognito Mode is enabled, Dicta processes your dictation ephemerally without writing to local History and automatically excludes those entries from `dicta mcp`.
+
+---
+
+## 6. Local MCP Server, Webhooks & Update Checks
+
+- **Dicta MCP Server & CLI (`dicta mcp`):** Runs locally over standard I/O (`stdio`) on your machine. It exposes recent non-incognito dictations, meeting notes, and style rules only to local coding agents you explicitly configure (such as Claude Code, Cursor, or T3 Code).
+- **Voice Actions & Webhooks:** If you configure custom Voice Actions (such as appending to a local Markdown file or firing an HTTP webhook), Dicta transmits data only to the local file path or webhook URL you specify when a spoken trigger matches.
+- **Update Checks:** Dicta may query public GitHub Releases metadata (`api.github.com`) to check whether a newer release is available. No personal identifiers, audio, or usage metrics are transmitted.
+
+---
+
+## 7. Data Retention, Export & Deletion
+
+Because all persistent data lives on your own disk, you control 100% of retention:
+
+- Inspect or back up your workspace anytime via **History → Export** (`JSON` / `TXT`) or **Settings → Open Data Folder**.
+- Delete individual dictations or notes inside the app, or remove the local data directory to erase all stored state permanently.
+- Revoke OS Microphone or Accessibility permissions anytime in your system privacy settings.
+
+---
+
+## 8. Policy Updates & Contact
+
+We may update this Privacy Policy as new features ship in Dicta. Material changes are noted in the [Changelog](/changelog) and repository release notes. For privacy questions or security reports, open an issue or security advisory at [github.com/sraveshnandan/dicta](https://github.com/sraveshnandan/dicta).

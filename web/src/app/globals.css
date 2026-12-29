@@ -4994,10 +4994,6 @@
 
 /* ── Polished Comparison Diff & Capability Matrix (.ob-cmp-*) ──────────────── */
 .ob-cmp-shell {
-  margin-top: clamp(28px, 4vw, 44px);
-  border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  background: #141416;
   padding: clamp(18px, 3vw, 28px);
   display: flex;
   flex-direction: column;
@@ -5199,4 +5195,374 @@
   .ob-cmp-tiers {
     grid-template-columns: 1fr;
   }
+}
+
+/* ── Dot-Matrix Telemetry Feature Showcase (.ob-dotm-*) ────────────────────── */
+.ob-dotm-stage {
+  margin-top: clamp(24px, 3.5vw, 40px);
+  width: 100%;
+  height: clamp(220px, 28vw, 310px);
+  position: relative;
+}
+.ob-dotm-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ob-dotm-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.ob-dotm-col {
+  padding: 24px 20px 10px;
+  text-align: center;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background 180ms ease;
+  cursor: default;
+}
+.ob-dotm-col:last-child {
+  border-right: none;
+}
+.ob-dotm-col.is-active {
+  background: rgba(255, 69, 58, 0.04);
+}
+.ob-dotm-label {
+  font-size: 13px;
+  color: #a4a4ae;
+}
+.ob-dotm-value {
+  margin-top: 6px;
+  font-size: clamp(30px, 3.4vw, 42px);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  color: #ff453a;
+  font-variant-numeric: tabular-nums;
+}
+.ob-dotm-desc {
+  margin: 10px auto 0;
+  max-width: 24ch;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #7c7c86;
+}
+@media (max-width: 900px) {
+  .ob-dotm-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ob-dotm-col:nth-child(2n) {
+    border-right: none;
+  }
+  .ob-dotm-col:nth-child(-n + 2) {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+}
+@media (max-width: 540px) {
+  .ob-dotm-grid {
+    grid-template-columns: 1fr;
+  }
+  .ob-dotm-col {
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  .ob-dotm-col:last-child {
+    border-bottom: none;
+  }
+}
+
+/* ── Before / After Draggable Divider Wipe (.ob-wipe-*) ────────────────────── */
+.ob-wipe-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+  gap: clamp(28px, 4vw, 56px);
+  align-items: center;
+}
+.ob-wipe-metrics {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.ob-wipe-metric-card {
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: #131316;
+  padding: 18px 18px;
+}
+.ob-wipe-metric-val {
+  font-size: clamp(24px, 2.5vw, 30px);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  color: #f4f4f6;
+}
+.ob-wipe-metric-sub {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: #8c8c96;
+  line-height: 1.45;
+}
+.ob-wipe-stage-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ob-wipe-stage {
+  position: relative;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0d0d10;
+  overflow: hidden;
+  user-select: none;
+  touch-action: pan-y;
+  cursor: ew-resize;
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.55);
+}
+.ob-wipe-layer {
+  padding: 20px;
+}
+.ob-wipe-before {
+  position: relative;
+  background: #0d0d10;
+  color: #e4e4e7;
+}
+.ob-wipe-after {
+  position: absolute;
+  inset: 0;
+  background: #f5f5f7;
+  color: #141418;
+  pointer-events: none;
+}
+.ob-wipe-layer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+.ob-wipe-pill {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #9a9aa4;
+  background: rgba(255, 255, 255, 0.04);
+}
+.ob-wipe-pill.is-after {
+  border-color: rgba(20, 20, 24, 0.14);
+  color: #141418;
+  background: rgba(20, 20, 24, 0.06);
+}
+.ob-wipe-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ob-wipe-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 14px;
+  padding: 13px 15px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #141418;
+}
+.ob-wipe-after .ob-wipe-row {
+  border-color: rgba(20, 20, 24, 0.1);
+  background: #ffffff;
+}
+.ob-wipe-dot-before {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0;
+}
+.ob-wipe-check-after {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #141418;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ob-wipe-row-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.ob-wipe-row-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  opacity: 0.7;
+  line-height: 1.4;
+}
+.ob-wipe-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.75);
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 4;
+}
+.ob-wipe-handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(20, 20, 24, 0.2);
+  background: #ffffff;
+  color: #141418;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+.ob-wipe-hint {
+  text-align: center;
+  font-size: 12px;
+  color: #7c7c86;
+}
+@media (max-width: 960px) {
+  .ob-wipe-layout {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 540px) {
+  .ob-wipe-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Simple Rendered Markdown (.ob-md-shell / .ob-md-article) ─────────────── */
+.ob-md-shell {
+  width: min(100%, 780px);
+  margin: 0 auto;
+  padding: clamp(104px, 12vw, 132px) clamp(20px, 4vw, 32px) 84px;
+}
+.ob-md-article {
+  color: #c4c4cc;
+  font-size: 15.5px;
+  line-height: 1.75;
+}
+.ob-md-article h1 {
+  font-size: clamp(34px, 5vw, 48px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.06;
+  color: #f4f4f6;
+  margin-bottom: 12px;
+}
+.ob-md-lead {
+  font-size: 17px;
+  line-height: 1.6;
+  color: #9a9aa4;
+  margin-bottom: 24px;
+}
+.ob-md-article h2 {
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: #f4f4f6;
+  margin: 34px 0 12px;
+}
+.ob-md-article h3 {
+  font-size: 17px;
+  font-weight: 600;
+  color: #e4e4e7;
+  margin: 24px 0 8px;
+}
+.ob-md-article p {
+  margin: 0 0 14px;
+}
+.ob-md-article ul,
+.ob-md-article ol {
+  margin: 0 0 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ob-md-article strong {
+  color: #f4f4f6;
+  font-weight: 600;
+}
+.ob-md-article hr {
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin: 28px 0;
+}
+.ob-md-article blockquote {
+  margin: 18px 0;
+  padding: 12px 16px;
+  border-left: 3px solid #a46cf5;
+  background: rgba(164, 108, 245, 0.07);
+  border-radius: 0 10px 10px 0;
+  color: #dcdce4;
+}
+.ob-md-article blockquote p:last-child {
+  margin-bottom: 0;
+}
+.ob-md-article code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 1px 6px;
+  border-radius: 6px;
+  color: #f4f4f6;
+}
+.ob-md-article a {
+  color: #cfa7ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ob-md-article a:hover {
+  color: #ffffff;
+}
+.ob-md-article table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 18px 0 22px;
+  font-size: 13.5px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  overflow: hidden;
+  display: block;
+  overflow-x: auto;
+}
+.ob-md-article th {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #9a9aa4;
+  background: #141418;
+  padding: 11px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  text-align: left;
+}
+.ob-md-article td {
+  padding: 11px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: #c4c4cc;
+  vertical-align: top;
+}
+.ob-md-article tr:last-child td {
+  border-bottom: none;
 }

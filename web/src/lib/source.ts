@@ -1,12 +1,21 @@
-import { docs } from '@/.source';
+import { docs, legal } from '@/.source';
 import { loader } from 'fumadocs-core/source';
 
 type SourceObj = ReturnType<typeof docs.toFumadocsSource>;
-const rawSource = docs.toFumadocsSource();
-const filesValue = (rawSource as unknown as { files: SourceObj['files'] | (() => SourceObj['files']) }).files;
-const resolvedFiles = typeof filesValue === 'function' ? filesValue() : filesValue;
+
+function resolveSource(collection: typeof docs) {
+  const rawSource = collection.toFumadocsSource();
+  const filesValue = (rawSource as unknown as { files: SourceObj['files'] | (() => SourceObj['files']) }).files;
+  const resolvedFiles = typeof filesValue === 'function' ? filesValue() : filesValue;
+  return { files: resolvedFiles } as unknown as SourceObj;
+}
 
 export const source = loader({
   baseUrl: '/docs',
-  source: { files: resolvedFiles } as unknown as SourceObj,
+  source: resolveSource(docs),
+});
+
+export const legalSource = loader({
+  baseUrl: '/',
+  source: resolveSource(legal),
 });

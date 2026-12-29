@@ -467,206 +467,202 @@ export function DeveloperMcpSection() {
 }
 
 export function ComparisonSection() {
-  const [activeTab, setActiveTab] = useState<'t3code' | 'gmail' | 'messages'>('t3code');
-  const DEMOS: Record<
-    't3code' | 'gmail' | 'messages',
-    {
-      label: string;
-      icon: typeof Terminal;
-      tone: string;
-      stats: string;
-      rawParts: Array<{ text: string; removed?: boolean }>;
-      cleaned: string;
-      tags: string[];
-    }
-  > = {
-    t3code: {
-      label: 'T3 Code (Architect)',
-      icon: Terminal,
-      tone: 'Prompt Architect',
-      stats: '340ms · 3 fillers swept',
-      rawParts: [
-        { text: 'hey so ' },
-        { text: 'um', removed: true },
-        { text: ' refactor the retry logic in groq ' },
-        { text: 'dot js', removed: true },
-        { text: ' to handle 429 rate limits and ' },
-        { text: 'uh', removed: true },
-        { text: ' fall back to whisper large v3 ' },
-        { text: 'actually', removed: true },
-        { text: ' keep the timeout at 15 seconds' },
-      ],
-      cleaned:
-        'Goal: Refactor retry logic in groq.js to handle HTTP 429 rate limits.\nContext: Fall back to whisper-large-v3 on 429 or 5xx responses.\nConstraints: Preserve 15s request timeout.',
-      tags: ['Filler sweep', 'Symbol casing', 'Architect format'],
-    },
-    gmail: {
-      label: 'Gmail',
-      icon: Mail,
-      tone: 'Structured Email',
-      stats: '310ms · 1 backtrack fixed',
-      rawParts: [
-        { text: 'hey hana ' },
-        { text: 'um', removed: true },
-        { text: ' three things for the offsite one book the bus for ' },
-        { text: 'eight make that', removed: true },
-        { text: ' nine am two send the menu three confirm dietary notes' },
-      ],
-      cleaned:
-        'Hi Hana,\n\nThree updates for the offsite:\n1. Book the bus for 9:00 AM\n2. Send over the menu\n3. Confirm dietary notes',
-      tags: ['Backtrack fix', 'Numbered list', 'Email tone'],
-    },
-    messages: {
-      label: 'Messages',
-      icon: MessageSquare,
-      tone: 'Casual Chat',
-      stats: '260ms · 2 fillers swept',
-      rawParts: [
-        { text: 'oh and no onions ' },
-        { text: 'um', removed: true },
-        { text: ' ' },
-        { text: 'im like', removed: true },
-        { text: ' ten minutes out' },
-      ],
-      cleaned: 'Oh, and no onions. I’m 10 minutes out.',
-      tags: ['Filler sweep', 'Natural punctuation', 'Casual tone'],
-    },
-  };
-  const current = DEMOS[activeTab];
+  const [splitPct, setSplitPct] = useState(52);
+  const [hasInteracted, setHasInteracted] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const stageRef = useRef<HTMLDivElement | null>(null);
 
-  const TIERS = [
+  // Subtle idle breathing glide until the user drags or uses arrow keys
+  const reducedMotion = useReducedMotion();
+  useRef<number>(0);
+
+  // Gentle auto-sweep when untouched
+  const animRef = useRef<number | null>(null);
+  const startRef = useRef<number>(0);
+  const startAutoSweep = (el: HTMLDivElement | null) => {
+    if (!el || hasInteracted || reducedMotion || animRef.current !== null) return;
+    startRef.current = performance.now();
+    const tick = (now: number) => {
+      if (hasInteracted) {
+        animRef.current = null;
+        return;
+      }
+      const t = (now - startRef.current) * 0.001;
+      // Smoothly sweep between 22% and 78%
+      const pct = 50 + Math.sin(t * 0.95) * 28;
+      setSplitPct(pct);
+      animRef.current = requestAnimationFrame(tick);
+    };
+    animRef.current = requestAnimationFrame(tick);
+  };
+
+  const updateFromClientX = (clientX: number) => {
+    const el = stageRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const pct = ((clientX - rect.left) / Math.max(1, rect.width)) * 100;
+    setSplitPct(Math.max(4, Math.min(96, pct)));
+  };
+
+  const stopAutoSweep = () => {
+    setHasInteracted(true);
+    if (animRef.current !== null) {
+      cancelAnimationFrame(animRef.current);
+      animRef.current = null;
+    }
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    stopAutoSweep();
+    setIsDragging(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    updateFromClientX(e.clientX);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging) return;
+    updateFromClientX(e.clientX);
+  };
+
+  const handlePointerUp = () => {
+    setIsDragging(false);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stopAutoSweep();
+      setSplitPct((p) => Math.max(4, p - 5));
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stopAutoSweep();
+      setSplitPct((p) => Math.min(96, p + 5));
+    }
+  };
+
+  const ROWS = [
     {
-      name: 'Built-in OS Dictation',
-      tag: 'BASIC STT',
-      price: '$0',
-      period: 'OS built-in',
-      featured: false,
-      rows: [
-        { ok: false, text: 'Live filler & backtrack removal' },
-        { ok: false, text: 'Prompt Architect & Voice Actions' },
-        { ok: false, text: 'Local whisper.cpp offline fallback' },
-        { ok: false, text: 'Local MCP server for coding agents' },
-      ],
+      title: 'T3 Code (Architect)',
+      before: 'hey so um refactor retry dot js uh keep timeout 15s',
+      after: 'Goal: Refactor retry in groq.js · HTTP 429 · 15s timeout',
     },
     {
-      name: 'Closed-Source Tools',
-      tag: 'SUBSCRIPTION',
-      price: '$10-19',
-      period: '/ month ($120-$228/yr)',
-      featured: false,
-      rows: [
-        { ok: true, text: 'Filler removal & punctuation' },
-        { ok: false, text: 'Prompt Architect & Voice Actions' },
-        { ok: false, text: '100% offline local whisper.cpp' },
-        { ok: false, text: 'Local MCP server (dicta mcp)' },
-      ],
+      title: 'Gmail',
+      before: 'three things um book bus for eight make that nine am',
+      after: '1. Book bus 9:00 AM · 2. Send menu · 3. Confirm notes',
     },
     {
-      name: 'Dicta',
-      tag: 'MIT OPEN SOURCE',
-      price: '$0',
-      period: 'forever · BYOK or local',
-      featured: true,
-      rows: [
-        { ok: true, text: 'Live filler & backtrack sweep' },
-        { ok: true, text: 'Prompt Architect & Voice Actions' },
-        { ok: true, text: '100% offline whisper.cpp GGUF' },
-        { ok: true, text: 'Local MCP server (dicta mcp)' },
-      ],
+      title: 'Messages',
+      before: 'oh and no onions um im like ten minutes out',
+      after: 'Oh, and no onions. I’m 10 minutes out.',
+    },
+    {
+      title: 'Dicta MCP',
+      before: 'no shared voice context for Claude Code or Cursor',
+      after: 'Live voice context exposed via npx -y dicta mcp',
     },
   ];
 
   return (
-    <section className="landing-section">
+    <section className="landing-section ob-wipe-section" aria-labelledby="compare-title">
       <ScrollRevealSkel>
-        <div className="ob-eyebrow">OS DICTATION VS. PAID TOOLS VS. DICTA</div>
-        <h2 className="ob-h2">
-          Built-in dictation types what it hears.<br />Dicta types what you meant.
-        </h2>
-        <p className="ob-lead">
-          Compare raw OS speech-to-text, paid $19/mo subscriptions, and Dicta ($0 MIT open source).
-        </p>
+        <div className="ob-wipe-layout">
+          <div className="ob-wipe-copy">
+            <div className="ob-eyebrow">OS DICTATION VS. DICTA</div>
+            <h2 id="compare-title" className="ob-h2">
+              Drag the divider.<br />Watch your voice<br />clean itself up.
+            </h2>
+            <p className="ob-lead">
+              Built-in dictation types raw filler and backtracks. Dicta sweeps them out, structures your intent, and pastes clean text in ~340ms.
+            </p>
 
-        <div className="ob-cmp-shell">
-          <div className="ob-cmp-toolbar">
-            <div className="ob-compare-tabs" role="tablist" aria-label="Comparison examples">
-              {(Object.keys(DEMOS) as Array<keyof typeof DEMOS>).map((key) => {
-                const TabIcon = DEMOS[key].icon;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === key}
-                    onClick={() => setActiveTab(key)}
-                    className={`ob-compare-tab ${activeTab === key ? 'is-active' : ''}`}
-                  >
-                    <TabIcon size={13} />
-                    {DEMOS[key].label}
-                  </button>
-                );
-              })}
-            </div>
-            <span className="ob-cmp-stats">{current.stats}</span>
-          </div>
-
-          <div className="ob-cmp-diff-grid">
-            <div className="ob-cmp-pane ob-cmp-pane-raw">
-              <div className="ob-cmp-pane-head">
-                <span className="ob-cmp-pane-title">BUILT-IN OS DICTATION</span>
-                <span className="ob-cmp-chip-bad">RAW STREAM</span>
+            <div className="ob-wipe-metrics">
+              <div className="ob-wipe-metric-card">
+                <div className="ob-wipe-metric-val">340 ms</div>
+                <div className="ob-wipe-metric-sub">end-to-end polish &amp; paste</div>
               </div>
-              <p className="ob-cmp-raw-text">
-                {current.rawParts.map((part, i) =>
-                  part.removed ? (
-                    <span key={i} className="ob-cmp-del">
-                      {part.text}
-                    </span>
-                  ) : (
-                    <span key={i}>{part.text}</span>
-                  )
-                )}
-              </p>
-            </div>
-
-            <div className="ob-cmp-pane ob-cmp-pane-clean">
-              <div className="ob-cmp-pane-head">
-                <span className="ob-cmp-pane-title is-dicta">DICTA · {current.tone.toUpperCase()}</span>
-                <span className="ob-cmp-chip-good">PASTE READY</span>
-              </div>
-              <pre className="ob-compare-cleaned">{current.cleaned}</pre>
-              <div className="ob-cmp-tags">
-                {current.tags.map((tag) => (
-                  <span key={tag} className="ob-cmp-tag">
-                    <Check size={11} />
-                    {tag}
-                  </span>
-                ))}
+              <div className="ob-wipe-metric-card">
+                <div className="ob-wipe-metric-val">$0 → MIT</div>
+                <div className="ob-wipe-metric-sub">BYOK Groq or local whisper.cpp</div>
               </div>
             </div>
           </div>
 
-          <div className="ob-cmp-tiers">
-            {TIERS.map((tier) => (
-              <div key={tier.name} className={`ob-cmp-tier${tier.featured ? ' is-featured' : ''}`}>
-                <div className="ob-cmp-tier-top">
-                  <span className="ob-cmp-tier-tag">{tier.tag}</span>
-                  <div className="ob-cmp-tier-name">{tier.name}</div>
-                  <div className="ob-cmp-tier-price-row">
-                    <span className="ob-cmp-tier-price">{tier.price}</span>
-                    <span className="ob-cmp-tier-period">{tier.period}</span>
-                  </div>
+          <div className="ob-wipe-stage-col">
+            <div
+              ref={(node) => {
+                stageRef.current = node;
+                if (node) startAutoSweep(node);
+              }}
+              className={`ob-wipe-stage${isDragging ? ' is-dragging' : ''}`}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+            >
+              {/* Underlay: Before Dicta (Dark) */}
+              <div className="ob-wipe-layer ob-wipe-before" aria-hidden="true">
+                <div className="ob-wipe-layer-head">
+                  <span>Before Dicta</span>
+                  <span className="ob-wipe-pill">RAW OS STT</span>
                 </div>
-                <ul className="ob-cmp-tier-list">
-                  {tier.rows.map((row) => (
-                    <li key={row.text} className={row.ok ? 'is-ok' : 'is-no'}>
-                      {row.ok ? <Check size={14} /> : <X size={14} />}
-                      <span>{row.text}</span>
-                    </li>
+                <div className="ob-wipe-rows">
+                  {ROWS.map((row) => (
+                    <div key={row.title} className="ob-wipe-row">
+                      <span className="ob-wipe-dot-before" />
+                      <div>
+                        <div className="ob-wipe-row-title">{row.title}</div>
+                        <div className="ob-wipe-row-sub">{row.before}</div>
+                      </div>
+                    </div>
                   ))}
-                </ul>
+                </div>
               </div>
-            ))}
+
+              {/* Overlay: After Dicta (Crisp Light Wipe) */}
+              <div
+                className="ob-wipe-layer ob-wipe-after"
+                style={{ clipPath: `inset(0 ${(100 - splitPct).toFixed(2)}% 0 0)` }}
+              >
+                <div className="ob-wipe-layer-head">
+                  <span>After Dicta</span>
+                  <span className="ob-wipe-pill is-after">AI POLISHED</span>
+                </div>
+                <div className="ob-wipe-rows">
+                  {ROWS.map((row) => (
+                    <div key={row.title} className="ob-wipe-row">
+                      <span className="ob-wipe-check-after">
+                        <Check size={12} strokeWidth={2.8} />
+                      </span>
+                      <div>
+                        <div className="ob-wipe-row-title">{row.title}</div>
+                        <div className="ob-wipe-row-sub">{row.after}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Draggable Divider Line & Handle */}
+              <div className="ob-wipe-divider" style={{ left: `${splitPct.toFixed(2)}%` }}>
+                <button
+                  type="button"
+                  role="slider"
+                  aria-label="Before and after Dicta comparison divider"
+                  aria-valuemin={4}
+                  aria-valuemax={96}
+                  aria-valuenow={Math.round(splitPct)}
+                  className="ob-wipe-handle"
+                  onKeyDown={handleKeyDown}
+                >
+                  <span aria-hidden="true">↔</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="ob-wipe-hint">
+              ↔ Drag the divider, or focus it and use the arrow keys
+            </div>
           </div>
         </div>
       </ScrollRevealSkel>

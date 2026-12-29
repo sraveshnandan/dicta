@@ -25,7 +25,7 @@ export default function ChangelogPage() {
             <li><strong>Dicta MCP Server &amp; CLI (<code>dicta mcp</code>):</strong> Zero-dependency stdio MCP server and CLI exposing <code>dicta_get_recent_dictations</code>, <code>dicta_list_notes</code>, <code>dicta_search_history</code>, and <code>dicta_get_style_profile</code> to Claude Code, Cursor, and T3 Code, with 1-click config copy in Settings.</li>
             <li><strong>Direct 16kHz Mono PCM Ring Buffer:</strong> Encodes 16kHz WAV synchronously on stop without waiting for MediaRecorder container finalization, cutting stop-to-paste latency while keeping 100% of AI Polish.</li>
             <li><strong>Dynamic Snippet Variables:</strong> Snippets now expand <code>{`{{date}}`}</code>, <code>{`{{time}}`}</code>, <code>{`{{datetime}}`}</code>, <code>{`{{app}}`}</code>, and <code>{`{{clipboard}}`}</code> automatically.</li>
-            <li><strong>Interactive Landing Page &amp; Fumadocs Portal:</strong> Redesigned homepage featuring a 2D canvas dictation machine console, WebGL2 refractive <code>$0</code> lens, sticky workflow cards, React Bits comparison cards, and a full Fumadocs <code>/docs</code> portal with interactive architecture diagrams.</li>
+            <li><strong>Interactive Landing Page &amp; Fumadocs Portal:</strong> Redesigned homepage featuring a tactile hardware pipeline (<code>#how-it-works</code>), 2D canvas dictation machine console, dot-matrix telemetry showcase, WebGL2 refractive <code>$0</code> lens, Before/After divider wipe, sticky workflow cards, Markdown legal pages (<code>/privacy</code>, <code>/terms</code>), and a full Fumadocs <code>/docs</code> portal with interactive architecture diagrams.</li>
           </ul>
         </div>
 

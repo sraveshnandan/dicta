@@ -94,7 +94,7 @@ export default function Footer() {
         </div>
 
         <div className="ob-footer-bottom">
-          <span>© {new Date().getFullYear()} Dicta. Built by Sarvesh Nandan under the MIT License.</span>
+          <span>© {new Date().getFullYear()} Dicta. Built by <a href="https://github.com/sraveshnandan" target="_blank" rel="noreferrer">Sarvesh Nandan</a> under the MIT License.</span>
           <div className="ob-footer-meta">
             <span>Hold Ctrl + Space to dictate</span>
             <span aria-hidden="true">·</span>
