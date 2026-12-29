@@ -4631,6 +4631,157 @@
   padding: 14px 16px;
   transition: transform 120ms ease-out;
 }
+.ob-hiw-arch {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: transform 120ms ease-out;
+}
+.ob-hiw-arch-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: #9a9aa4;
+  margin-bottom: 4px;
+}
+.ob-arch-layer {
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(16, 16, 20, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  padding: 10px 12px;
+  transition: border-color 220ms ease, background 220ms ease, box-shadow 220ms ease;
+}
+.ob-arch-layer.is-active {
+  border-color: color-mix(in srgb, var(--hiw-accent, #a46cf5) 60%, transparent);
+  background: color-mix(in srgb, var(--hiw-accent, #a46cf5) 11%, rgba(16, 16, 20, 0.86));
+  box-shadow: 0 0 28px color-mix(in srgb, var(--hiw-accent, #a46cf5) 16%, transparent);
+}
+.ob-arch-layer-tag {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #8c8c96;
+  margin-bottom: 7px;
+}
+.ob-arch-layer.is-active .ob-arch-layer-tag {
+  color: var(--hiw-accent, #a46cf5);
+}
+.ob-arch-nodes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.ob-arch-node {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: #d4d4d8;
+  min-width: 0;
+}
+.ob-arch-layer.is-active .ob-arch-node {
+  border-color: color-mix(in srgb, var(--hiw-accent, #a46cf5) 35%, rgba(255, 255, 255, 0.12));
+  background: rgba(255, 255, 255, 0.05);
+}
+.ob-arch-node svg {
+  flex-shrink: 0;
+  color: #9a9aa4;
+}
+.ob-arch-layer.is-active .ob-arch-node svg {
+  color: var(--hiw-accent, #a46cf5);
+}
+.ob-arch-node strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f4f4f6;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ob-arch-node span {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: #8c8c96;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ob-arch-connector {
+  position: relative;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.ob-arch-pulse {
+  position: absolute;
+  top: 0;
+  left: -40%;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--hiw-accent, #a46cf5), transparent);
+  opacity: 0.35;
+  animation: obArchFlowX 1.6s linear infinite;
+}
+.ob-arch-layer.is-active .ob-arch-pulse {
+  opacity: 1;
+}
+.ob-arch-vline {
+  position: relative;
+  width: 2px;
+  height: 16px;
+  margin: -2px auto;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.ob-arch-vpulse {
+  position: absolute;
+  left: 0;
+  top: -50%;
+  width: 100%;
+  height: 60%;
+  background: linear-gradient(180deg, transparent, var(--hiw-accent, #a46cf5), transparent);
+  opacity: 0.4;
+  animation: obArchFlowY 1.5s linear infinite;
+}
+.ob-arch-vline.is-flowing .ob-arch-vpulse {
+  opacity: 1;
+}
+@keyframes obArchFlowX {
+  0% { left: -45%; }
+  100% { left: 105%; }
+}
+@keyframes obArchFlowY {
+  0% { top: -60%; }
+  100% { top: 110%; }
+}
+@media (max-width: 540px) {
+  .ob-arch-nodes {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .ob-arch-connector {
+    display: none;
+  }
+}
 .ob-hiw-hud-top {
   display: flex;
   align-items: center;
