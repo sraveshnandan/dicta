@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Sparkles, CornerDownLeft, Check } from 'lucide-react';
+import { ScrollRevealSkel } from './Canvases';
 
 interface StepSpec {
   id: string;
@@ -63,6 +64,10 @@ void main() {
   gl_Position = vec4(a_pos, 0.0, 1.0);
 }`;
 
+// Dicta-native 3D WebGL2 scene:
+// Stage 01: 3D Microphone capsule + 5 live equalizer bars
+// Stage 02: 3D Equalizer bars morphing with sweeping AI Polish beam
+// Stage 03: 3D Cursor Caret / Keycap prism + confirmation ripple
 const FRAGMENT_SRC = `#version 300 es
 precision highp float;
 in vec2 v_uv;
@@ -83,74 +88,90 @@ mat2 rot(float a) {
   return mat2(c, -s, s, c);
 }
 
-float sdTorus(vec3 p, vec2 t) {
-  vec2 q = vec2(length(p.xz) - t.x, p.y);
-  return length(q) - t.y;
+float sdCapsule(vec3 p, vec3 a, vec3 b, float r) {
+  vec3 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h) - r;
 }
 
-float sdOctahedron(vec3 p, float s) {
-  p = abs(p);
-  return (p.x + p.y + p.z - s) * 0.57735027;
+float sdRoundBox(vec3 p, vec3 b, float r) {
+  vec3 q = abs(p) - b;
+  return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r;
+}
+
+float sdWaveformBars(vec3 p, float time, float stepVal) {
+  float d = 1e5;
+  for (int i = -2; i <= 2; i++) {
+    float fi = float(i);
+    float x = fi * 0.28;
+    // Equalizer bar heights react to voice cadence in stage 0, tighten in stage 1, align in stage 2
+    float wave = sin(time * 4.2 + fi * 1.15) * 0.16 + cos(time * 2.7 - fi * 0.8) * 0.09;
+    float baseH = 0.34 - abs(fi) * 0.055;
+    float h = mix(baseH + wave, 0.26 - abs(fi) * 0.04, clamp(stepVal - 0.8, 0.0, 1.0));
+    h = max(0.08, h);
+    float bar = sdCapsule(p, vec3(x, -h, 0.0), vec3(x, h, 0.0), 0.068);
+    d = min(d, bar);
+  }
+  return d;
 }
 
 float mapScene(vec3 p) {
-  vec2 tilt = (u_pointer - 0.5) * 0.85;
-  p.yz *= rot(tilt.y + sin(u_time * 0.45) * 0.14);
-  p.xz *= rot(tilt.x + u_time * 0.35);
+  vec2 tilt = (u_pointer - 0.5) * 0.7;
+  p.yz *= rot(tilt.y + sin(u_time * 0.45) * 0.08);
+  p.xz *= rot(tilt.x + sin(u_time * 0.38) * 0.18);
 
-  float dCore = length(p) - (0.36 + 0.04 * sin(u_time * 2.4));
-  float dOct = sdOctahedron(p, 0.62);
-  float dRing1 = sdTorus(p, vec2(0.82, 0.022));
+  // Stage 0 & 1: Dicta floating glass pill frame + 5 equalizer bars + mic indicator
+  float bars = sdWaveformBars(p - vec3(0.0, 0.08, 0.0), u_time, u_step);
 
-  vec3 p2 = p;
-  p2.xy *= rot(1.047 + u_time * 0.2);
-  float dRing2 = sdTorus(p2, vec2(0.98, 0.016));
+  // Subtle floating capsule housing behind bars
+  float pillFrame = sdRoundBox(p - vec3(0.0, 0.08, -0.18), vec3(0.92, 0.42, 0.06), 0.16);
 
-  vec3 p3 = p;
-  p3.yz *= rot(-0.95 - u_time * 0.16);
-  float dRing3 = sdTorus(p3, vec2(1.14, 0.012));
+  // Stage 2 (Paste at Cursor): 3D Keycap + Cursor Caret prism
+  float keycap = sdRoundBox(p - vec3(0.0, -0.02, 0.0), vec3(0.68, 0.34, 0.14), 0.1);
+  float caret = sdCapsule(p, vec3(0.0, -0.22, 0.18), vec3(0.0, 0.28, 0.18), 0.045);
+  float stage2Shape = min(keycap, caret);
 
-  float shape = mix(dCore, dOct, clamp(u_step * 0.5, 0.0, 1.0));
-  if (u_step > 1.5) {
-    shape = min(dCore * 0.9, dOct * 1.08);
-  }
-  return min(shape, min(dRing1, min(dRing2, dRing3)));
+  float stage01Shape = min(bars, pillFrame);
+  float pasteMix = smoothstep(1.15, 1.95, u_step);
+
+  return mix(stage01Shape, stage2Shape, pasteMix);
 }
 
 void main() {
   vec2 uv = (v_uv * u_res - 0.5 * u_res) / min(u_res.x, u_res.y);
 
-  // Subtle 3D perspective floor grid
-  vec3 ro = vec3(0.0, 0.18, 2.75);
-  vec3 rd = normalize(vec3(uv, -1.65));
+  vec3 ro = vec3(0.0, 0.16, 2.65);
+  vec3 rd = normalize(vec3(uv, -1.7));
 
-  vec3 col = vec3(0.045, 0.045, 0.052);
-  // Perspective grid plane at y = -0.85
+  vec3 col = vec3(0.042, 0.042, 0.05);
+
+  // Perspective acoustic grid floor at y = -0.82
   if (rd.y < -0.02) {
-    float tFloor = (-0.85 - ro.y) / rd.y;
-    if (tFloor > 0.0 && tFloor < 14.0) {
+    float tFloor = (-0.82 - ro.y) / rd.y;
+    if (tFloor > 0.0 && tFloor < 13.0) {
       vec3 fp = ro + rd * tFloor;
-      vec2 g = abs(fract(fp.xz * 1.6 - 0.5) - 0.5) / fwidth(fp.xz * 1.6);
+      vec2 g = abs(fract(fp.xz * 1.5 - 0.5) - 0.5) / fwidth(fp.xz * 1.5);
       float line = 1.0 - min(min(g.x, g.y), 1.0);
-      float fade = exp(-tFloor * 0.22);
-      col += u_accent * line * 0.16 * fade;
+      float ripple = 0.5 + 0.5 * sin(length(fp.xz) * 4.5 - u_time * 3.2);
+      float fade = exp(-tFloor * 0.24);
+      col += u_accent * line * (0.12 + 0.14 * ripple) * fade;
     }
   }
 
-  // Raymarch 3D audio-core + orbital rings
+  // Raymarch Dicta 3D geometry
   float t = 0.0;
   float glow = 0.0;
   bool hit = false;
   for (int i = 0; i < 48; i++) {
     vec3 p = ro + rd * t;
     float d = mapScene(p);
-    glow += exp(-abs(d) * 7.5) * 0.032;
+    glow += exp(-abs(d) * 8.5) * 0.03;
     if (d < 0.002) {
       hit = true;
       break;
     }
     if (t > 6.5) break;
-    t += d * 0.78;
+    t += d * 0.8;
   }
 
   if (hit) {
@@ -161,20 +182,22 @@ void main() {
       mapScene(p + e.yxy) - mapScene(p - e.yxy),
       mapScene(p + e.yyx) - mapScene(p - e.yyx)
     ));
-    vec3 lightDir = normalize(vec3(0.6, 0.9, 1.0));
+    vec3 lightDir = normalize(vec3(0.55, 0.9, 1.0));
     float diff = max(dot(n, lightDir), 0.0);
-    float fresnel = pow(1.0 - max(dot(n, -rd), 0.0), 3.0);
-    vec3 rimCol = mix(u_accent, vec3(0.95, 0.95, 1.0), 0.35);
-    col += rimCol * (diff * 0.45 + fresnel * 1.15) + u_accent * 0.18;
+    float fresnel = pow(1.0 - max(dot(n, -rd), 0.0), 2.8);
+    vec3 rimCol = mix(u_accent, vec3(0.96, 0.96, 1.0), 0.4);
+    col += rimCol * (diff * 0.45 + fresnel * 1.1) + u_accent * 0.2;
+
+    // Sweeping AI Polish scanline during stage 1
+    float polishBeam = exp(-abs(p.x - sin(u_time * 1.6) * 0.95) * 10.0) * smoothstep(0.3, 1.0, u_step) * (1.0 - smoothstep(1.3, 1.9, u_step));
+    col += vec3(0.92, 0.86, 1.0) * polishBeam * 0.65;
   }
 
   col += u_accent * glow;
-  float grain = (hash(v_uv * u_res + u_time) - 0.5) * 0.018;
-  col += grain;
+  col += (hash(v_uv * u_res + u_time) - 0.5) * 0.016;
 
-  // Radial vignette
   float vig = 1.0 - smoothstep(0.45, 1.35, length(uv));
-  col *= mix(0.65, 1.0, vig);
+  col *= mix(0.66, 1.0, vig);
 
   outColor = vec4(col, 1.0);
 }`;
@@ -197,12 +220,58 @@ export function OpenBotHowItWorksSection() {
   const [webglReady, setWebglReady] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const stepsWrapRef = useRef<HTMLDivElement | null>(null);
   const activeStepRef = useRef(0);
+  const manualOverrideUntilRef = useRef(0);
   const pointerRef = useRef({ x: 0.5, y: 0.5, tx: 0.5, ty: 0.5 });
 
   useEffect(() => {
     activeStepRef.current = activeIdx;
   }, [activeIdx]);
+
+  // Same scroll-driven progression pattern as the workflow stack section
+  useEffect(() => {
+    const wrap = stepsWrapRef.current;
+    if (!wrap) return;
+    let raf = 0;
+
+    const updateFromScroll = () => {
+      raf = 0;
+      if (Date.now() < manualOverrideUntilRef.current) return;
+      const cards = Array.from(wrap.querySelectorAll<HTMLElement>('[data-hiw-step]'));
+      if (cards.length === 0) return;
+
+      const viewportFocus = window.innerHeight * 0.44;
+      let bestIdx = 0;
+      let bestDist = Infinity;
+
+      cards.forEach((card, idx) => {
+        const rect = card.getBoundingClientRect();
+        const center = rect.top + rect.height * 0.5;
+        const dist = Math.abs(center - viewportFocus);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = idx;
+        }
+      });
+
+      setActiveIdx(bestIdx);
+    };
+
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(updateFromScroll);
+    };
+
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    updateFromScroll();
+
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -323,83 +392,91 @@ export function OpenBotHowItWorksSection() {
     setTilt({ x: 0, y: 0 });
   };
 
+  const handleStepSelect = (idx: number) => {
+    manualOverrideUntilRef.current = Date.now() + 2500;
+    setActiveIdx(idx);
+  };
+
   const step = STEPS[activeIdx];
 
   return (
     <section id="how-it-works" className="landing-section ob-hiw-section" aria-labelledby="hiw-title">
-      <div className="ob-hiw-grid">
-        <div className="ob-hiw-copy">
-          <div className="ob-eyebrow">HOW IT WORKS</div>
-          <h2 id="hiw-title" className="ob-h2">
-            Hold. Speak. Done.
-          </h2>
-          <p className="ob-lead">
-            Three stages from raw voice to polished text at your cursor in ~340ms.
-          </p>
+      <ScrollRevealSkel>
+        <div className="ob-hiw-grid">
+          <div className="ob-hiw-copy">
+            <div className="ob-eyebrow">HOW IT WORKS</div>
+            <h2 id="hiw-title" className="ob-h2">
+              Hold. Speak. Done.
+            </h2>
+            <p className="ob-lead">
+              Three stages from raw voice to polished text at your cursor in ~340ms.
+            </p>
 
-          <div className="ob-hiw-steps" role="tablist" aria-label="Dictation pipeline stages">
-            {STEPS.map((s, idx) => {
-              const isActive = idx === activeIdx;
-              const StepIcon = idx === 0 ? Mic : idx === 1 ? Sparkles : CornerDownLeft;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  className={`ob-hiw-step${isActive ? ' is-active' : ''}`}
-                  style={{ '--hiw-accent': s.accentHex } as React.CSSProperties}
-                  onClick={() => setActiveIdx(idx)}
-                >
-                  <div className="ob-hiw-step-head">
-                    <span className="ob-hiw-step-num">{s.num}</span>
-                    <span className="ob-hiw-step-title">
-                      <StepIcon size={15} />
-                      {s.title}
-                    </span>
-                    <span className="ob-hiw-step-badge">{s.badge}</span>
-                  </div>
-                  <p className="ob-hiw-step-desc">{s.description}</p>
-                </button>
-              );
-            })}
+            <div ref={stepsWrapRef} className="ob-hiw-steps" role="tablist" aria-label="Dictation pipeline stages">
+              {STEPS.map((s, idx) => {
+                const isActive = idx === activeIdx;
+                const StepIcon = idx === 0 ? Mic : idx === 1 ? Sparkles : CornerDownLeft;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    role="tab"
+                    data-hiw-step={idx}
+                    aria-selected={isActive}
+                    className={`ob-hiw-step${isActive ? ' is-active' : ''}`}
+                    style={{ '--hiw-accent': s.accentHex } as React.CSSProperties}
+                    onClick={() => handleStepSelect(idx)}
+                  >
+                    <div className="ob-hiw-step-head">
+                      <span className="ob-hiw-step-num">{s.num}</span>
+                      <span className="ob-hiw-step-title">
+                        <StepIcon size={15} />
+                        {s.title}
+                      </span>
+                      <span className="ob-hiw-step-badge">{s.badge}</span>
+                    </div>
+                    <p className="ob-hiw-step-desc">{s.description}</p>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-
-        <div
-          ref={stageRef}
-          className="ob-hiw-stage"
-          onPointerMove={handlePointerMove}
-          onPointerLeave={handlePointerLeave}
-          style={{ '--hiw-accent': step.accentHex } as React.CSSProperties}
-        >
-          {webglReady ? (
-            <canvas ref={canvasRef} className="ob-hiw-canvas" aria-hidden="true" />
-          ) : (
-            <div className="ob-hiw-fallback" aria-hidden="true" />
-          )}
 
           <div
-            className="ob-hiw-hud"
-            style={{
-              transform: `perspective(960px) rotateX(${tilt.x.toFixed(2)}deg) rotateY(${tilt.y.toFixed(2)}deg)`,
-            }}
+            ref={stageRef}
+            className="ob-hiw-stage"
+            onPointerMove={handlePointerMove}
+            onPointerLeave={handlePointerLeave}
+            style={{ '--hiw-accent': step.accentHex } as React.CSSProperties}
           >
-            <div className="ob-hiw-hud-top">
-              <span className="ob-hiw-hud-dot" />
-              <span className="ob-hiw-hud-label">STAGE {step.num} / 03</span>
-              <span className="ob-hiw-hud-telemetry">{step.telemetry}</span>
-            </div>
+            {webglReady ? (
+              <canvas ref={canvasRef} className="ob-hiw-canvas" aria-hidden="true" />
+            ) : (
+              <div className="ob-hiw-fallback" aria-hidden="true" />
+            )}
 
-            <div className="ob-hiw-hud-pill">
-              <span className="ob-hiw-hud-mic">
-                {activeIdx === 2 ? <Check size={14} /> : <Mic size={14} />}
-              </span>
-              <span className="ob-hiw-hud-text">{step.pillText}</span>
+            <div
+              className="ob-hiw-hud"
+              style={{
+                transform: `perspective(960px) rotateX(${tilt.x.toFixed(2)}deg) rotateY(${tilt.y.toFixed(2)}deg)`,
+              }}
+            >
+              <div className="ob-hiw-hud-top">
+                <span className="ob-hiw-hud-dot" />
+                <span className="ob-hiw-hud-label">STAGE {step.num} / 03</span>
+                <span className="ob-hiw-hud-telemetry">{step.telemetry}</span>
+              </div>
+
+              <div className="ob-hiw-hud-pill">
+                <span className="ob-hiw-hud-mic">
+                  {activeIdx === 2 ? <Check size={14} /> : <Mic size={14} />}
+                </span>
+                <span className="ob-hiw-hud-text">{step.pillText}</span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      </ScrollRevealSkel>
     </section>
   );
 }
