@@ -24,6 +24,8 @@ import {
 import PixelGlowGrid from './PixelGlowGrid';
 import { Reveal, CountUp } from './Reveal';
 import GitHubStarButton from './GitHubStarButton';
+import BorderGlow from './reactbits/BorderGlow';
+import SpotlightCard from './reactbits/SpotlightCard';
 
 const WORKSPACE_LOGOS = [
   { name: 'VS Code', icon: Code2 },
@@ -330,32 +332,34 @@ export function FaqSection() {
   const [openIdx, setOpenIdx] = useState<number>(0);
 
   return (
-    <section id="faq" className="section">
-      <div className="container">
-        <div className="faq-split">
-          <div className="faq-left">
-            <h2 className="h2">Questions,<br />answered</h2>
-            <p className="muted" style={{ marginTop: 12 }}>
-              Anything else? Open an issue or check the setup guide on GitHub.
-            </p>
-            <a
-              href="https://github.com/sraveshnandan/dicta"
-              target="_blank"
-              rel="noreferrer"
-              className="faq-link"
-            >
-              github.com/sraveshnandan/dicta ↗
-            </a>
-          </div>
+    <section id="faq" className="landing-section">
+      <div className="landing-faq-layout">
+        <div className="landing-faq-heading">
+          <div className="ob-eyebrow">FAQ</div>
+          <h2 className="ob-h2">Questions,<br />answered</h2>
+          <p className="ob-lead" style={{ marginTop: 14 }}>
+            Anything else? Open an issue or check the setup guide on GitHub.
+          </p>
+          <a
+            href="https://github.com/sraveshnandan/dicta"
+            target="_blank"
+            rel="noreferrer"
+            className="landing-faq-contact"
+          >
+            <span>github.com/sraveshnandan/dicta</span>
+            <ArrowRight size={15} className="landing-faq-contact-icon" />
+          </a>
+        </div>
 
-          <div className="faq-list">
+        <div className="landing-faq-body">
+          <div className="compare-faq-list">
             {FAQS.map((item, idx) => {
               const isOpen = openIdx === idx;
               return (
-                <div key={item.q} className={`faq-item ${isOpen ? 'open' : ''}`}>
+                <div key={item.q} className={`compare-faq-item ${isOpen ? 'open' : ''}`}>
                   <button
                     type="button"
-                    className="faq-q"
+                    className="compare-faq-question"
                     onClick={() => setOpenIdx(isOpen ? -1 : idx)}
                     aria-expanded={isOpen}
                   >
@@ -366,7 +370,7 @@ export function FaqSection() {
                         transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                         style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                       >
-                        <Plus size={13} />
+                        <Plus size={14} />
                       </motion.span>
                     </span>
                   </button>
@@ -380,7 +384,7 @@ export function FaqSection() {
                         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                         style={{ overflow: 'hidden' }}
                       >
-                        <div className="faq-a">{item.a}</div>
+                        <div className="compare-faq-answer">{item.a}</div>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -389,6 +393,73 @@ export function FaqSection() {
             })}
           </div>
         </div>
+      </div>
+    </section>
+  );
+}
+
+export function DeveloperMcpSection() {
+  const [copied, setCopied] = useState(false);
+  const mcpJson = JSON.stringify(
+    { mcpServers: { dicta: { command: 'npx', args: ['-y', 'dicta', 'mcp'] } } },
+    null,
+    2
+  );
+
+  const copyConfig = async () => {
+    try {
+      await navigator.clipboard.writeText(mcpJson);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {}
+  };
+
+  return (
+    <section className="section">
+      <div className="container">
+        <Reveal>
+          <ScrollDepthCard>
+            <div className="doc-card" style={{ padding: 24 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 22, alignItems: 'center' }}>
+                <div>
+                  <div className="eyebrow">DEVELOPERS &amp; AI CODING AGENTS</div>
+                  <h2 className="h2" style={{ marginTop: 8 }}>Give your coding agent<br />direct voice context</h2>
+                  <p className="lead" style={{ marginTop: 10 }}>
+                    Run <code>dicta mcp</code> to expose recent dictations, meeting summaries, and style rules to Claude Code, Cursor, or T3 Code over local stdio MCP.
+                  </p>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 16 }}>
+                    <button
+                      type="button"
+                      onClick={copyConfig}
+                      className="btn-hero-primary"
+                      style={{ cursor: 'pointer' }}
+                    >
+                      {copied ? 'Copied MCP JSON ✓' : 'Copy MCP Config'}
+                    </button>
+                    <Link href="/docs" className="faq-link" style={{ alignSelf: 'center' }}>
+                      Read CLI &amp; MCP Docs ↗
+                    </Link>
+                  </div>
+                </div>
+                <pre
+                  style={{
+                    margin: 0,
+                    padding: 16,
+                    borderRadius: 12,
+                    border: '1px solid var(--border)',
+                    background: 'rgba(17, 17, 16, 0.72)',
+                    color: '#f5f5f3',
+                    fontSize: 12.5,
+                    lineHeight: 1.55,
+                    overflowX: 'auto',
+                  }}
+                >
+                  {mcpJson}
+                </pre>
+              </div>
+            </div>
+          </ScrollDepthCard>
+        </Reveal>
       </div>
     </section>
   );
@@ -416,68 +487,113 @@ export function ComparisonSection() {
   const current = DEMOS[activeTab];
 
   return (
-    <section className="section">
-      <div className="container">
-        <div className="section-head center">
-          <div className="eyebrow">OS DICTATION VS. PAID TOOLS VS. DICTA</div>
-          <h2 className="h2">Built-in dictation types what it hears.<br />Dicta types what you meant.</h2>
-          <p className="lead">
-            Compare raw OS speech-to-text, paid $19/mo subscriptions, and Dicta ($0 MIT open source).
-          </p>
-        </div>
+    <section className="landing-section">
+      <div className="ob-eyebrow">OS DICTATION VS. PAID TOOLS VS. DICTA</div>
+      <h2 className="ob-h2">
+        Built-in dictation types what it hears.<br />Dicta types what you meant.
+      </h2>
+      <p className="ob-lead">
+        Compare raw OS speech-to-text, paid $19/mo subscriptions, and Dicta ($0 MIT open source).
+      </p>
 
-        <div className="doc-card" style={{ marginTop: 26, padding: 20 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {(Object.keys(DEMOS) as Array<keyof typeof DEMOS>).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setActiveTab(key)}
-                  className={activeTab === key ? 'btn-hero-primary' : 'faq-link'}
-                  style={{
-                    padding: '6px 14px',
-                    fontSize: 12.5,
-                    borderRadius: 999,
-                    border: '1px solid var(--border)',
-                    background: activeTab === key ? undefined : 'transparent',
-                    cursor: 'pointer',
-                  }}
+      <Reveal>
+        <div style={{ marginTop: 'clamp(32px, 4vw, 52px)' }}>
+          <BorderGlow
+            glowColor="268 85 72"
+            colors={['#a46cf5', '#7ae582', '#60a5fa']}
+            backgroundColor="#141417"
+            borderRadius={28}
+            glowRadius={42}
+            glowIntensity={0.95}
+            animated={true}
+          >
+            <div style={{ padding: 'clamp(20px, 3vw, 32px)' }}>
+              <div className="ob-compare-top">
+                <div className="ob-compare-tabs" role="tablist" aria-label="Comparison examples">
+                  {(Object.keys(DEMOS) as Array<keyof typeof DEMOS>).map((key) => (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === key}
+                      onClick={() => setActiveTab(key)}
+                      className={`ob-compare-tab ${activeTab === key ? 'is-active' : ''}`}
+                    >
+                      {DEMOS[key].label}
+                    </button>
+                  ))}
+                </div>
+                <span className="ob-compare-kicker">INTERACTIVE COMPARISON</span>
+              </div>
+
+              <div className="ob-compare-panes">
+                <SpotlightCard
+                  spotlightColor="rgba(255, 255, 255, 0.14)"
+                  spotlightSize={280}
+                  borderGlow={0.6}
+                  style={{ padding: '18px 20px', borderRadius: 18, background: '#101013' }}
                 >
-                  {DEMOS[key].label}
-                </button>
-              ))}
-            </div>
-            <span className="eyebrow">INTERACTIVE COMPARISON</span>
-          </div>
+                  <div className="ob-compare-pane-label">BUILT-IN OS DICTATION</div>
+                  <p className="ob-compare-raw">{current.raw}</p>
+                </SpotlightCard>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
-            <div style={{ padding: 14, borderRadius: 12, border: '1px solid var(--border)', background: 'rgba(255,255,255,0.02)' }}>
-              <div className="eyebrow" style={{ marginBottom: 6, opacity: 0.7 }}>BUILT-IN OS DICTATION</div>
-              <div style={{ fontSize: 13.5, lineHeight: 1.55, opacity: 0.75 }}>{current.raw}</div>
-            </div>
-            <div style={{ padding: 14, borderRadius: 12, border: '1px solid var(--accent)', background: 'rgba(232, 85, 53, 0.06)' }}>
-              <div className="eyebrow" style={{ marginBottom: 6, color: 'var(--accent)' }}>DICTA (AI POLISH + ARCHITECT)</div>
-              <pre style={{ margin: 0, fontFamily: 'inherit', whiteSpace: 'pre-wrap', fontSize: 13.5, lineHeight: 1.55 }}>{current.cleaned}</pre>
-            </div>
-          </div>
+                <SpotlightCard
+                  spotlightColor="rgba(164, 108, 245, 0.28)"
+                  spotlightSize={320}
+                  borderGlow={0.95}
+                  ambient={true}
+                  style={{ padding: '18px 20px', borderRadius: 18, background: '#12101a' }}
+                >
+                  <div className="ob-compare-pane-label is-dicta">DICTA (AI POLISH + ARCHITECT)</div>
+                  <pre className="ob-compare-cleaned">{current.cleaned}</pre>
+                </SpotlightCard>
+              </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, marginTop: 16 }}>
-            <div style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border)' }}>
-              <div style={{ fontWeight: 650, fontSize: 13.5 }}>Built-in OS Dictation</div>
-              <div style={{ fontSize: 12.5, opacity: 0.75, marginTop: 4 }}>$0, but no filler removal, no backtracking, no Prompt Architect, no coding-agent MCP.</div>
+              <div className="ob-compare-matrix">
+                <SpotlightCard
+                  spotlightColor="rgba(255, 255, 255, 0.12)"
+                  spotlightSize={220}
+                  borderGlow={0.45}
+                  style={{ padding: '16px 18px', borderRadius: 16, background: '#101013' }}
+                >
+                  <div className="ob-compare-col-title">Built-in OS Dictation</div>
+                  <div className="ob-compare-col-price">$0 · Basic</div>
+                  <p style={{ margin: '8px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--ob-text-secondary)' }}>
+                    $0, but no filler removal, no backtracking, no Prompt Architect, and no coding-agent MCP.
+                  </p>
+                </SpotlightCard>
+
+                <SpotlightCard
+                  spotlightColor="rgba(255, 255, 255, 0.12)"
+                  spotlightSize={220}
+                  borderGlow={0.45}
+                  style={{ padding: '16px 18px', borderRadius: 16, background: '#101013' }}
+                >
+                  <div className="ob-compare-col-title">Closed-Source Tools</div>
+                  <div className="ob-compare-col-price">$10–$19 / mo</div>
+                  <p style={{ margin: '8px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--ob-text-secondary)' }}>
+                    $120 to $228/year or 2,000-word free cap, cloud lock-in, and closed source.
+                  </p>
+                </SpotlightCard>
+
+                <SpotlightCard
+                  spotlightColor="rgba(164, 108, 245, 0.28)"
+                  spotlightSize={240}
+                  borderGlow={0.95}
+                  ambient={true}
+                  style={{ padding: '16px 18px', borderRadius: 16, background: '#13111c' }}
+                >
+                  <div className="ob-compare-col-title">Dicta (MIT Open Source)</div>
+                  <div className="ob-compare-col-price">$0 forever</div>
+                  <p style={{ margin: '8px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--ob-text-secondary)' }}>
+                    BYOK Groq (28,800s/day free) + 100% offline whisper.cpp, Prompt Architect, Voice Actions &amp; local MCP.
+                  </p>
+                </SpotlightCard>
+              </div>
             </div>
-            <div style={{ padding: 12, borderRadius: 10, border: '1px solid var(--border)' }}>
-              <div style={{ fontWeight: 650, fontSize: 13.5 }}>Closed-Source Tools</div>
-              <div style={{ fontSize: 12.5, opacity: 0.75, marginTop: 4 }}>$10 to $19/month ($228/yr) or 2,000-word free cap, cloud lock-in, closed source.</div>
-            </div>
-            <div style={{ padding: 12, borderRadius: 10, border: '1px solid var(--accent)' }}>
-              <div style={{ fontWeight: 650, fontSize: 13.5, color: 'var(--accent)' }}>Dicta (MIT Open Source)</div>
-              <div style={{ fontSize: 12.5, opacity: 0.88, marginTop: 4 }}>$0 forever, BYOK Groq (28,800s/day free) + 100% offline whisper.cpp, Prompt Architect, Voice Actions &amp; local MCP/CLI.</div>
-            </div>
-          </div>
+          </BorderGlow>
         </div>
-      </div>
+      </Reveal>
     </section>
   );
 }

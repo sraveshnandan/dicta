@@ -23,7 +23,8 @@
     <a href="#-platform-support">Platforms</a> ·
     <a href="#-project-structure">Architecture</a> ·
     <a href="CONTRIBUTING.md">Contributing</a> ·
-    <a href="https://dicta-orpin.vercel.app">Website</a>
+    <a href="https://dicta-orpin.vercel.app">Website</a> ·
+    <a href="https://dicta-orpin.vercel.app/docs">Docs</a>
   </p>
 
 </div>
@@ -97,6 +98,7 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 - **🔍 History Diff Inspector & Portable Backups:** Compare `Cleaned | Raw | Changes`, 1-click **"Add a word"** to Dictionary, **"Re-run as…"**, and JSON/TXT backup export/import.
 - **📋 Clipboard Restore & Silence Auto-Stop:** Restores your previous clipboard after auto-pasting and supports hands-free **Auto-Stop on Silence** (`1.2s` VAD).
 - **✨ Apple Glass UI & `⌘K` Command Palette:** Frosted glass surfaces, Pikaicons, Light & Dark themes, and responsive layouts down to quarter-screen Windows snap (`360x520`).
+- **📚 Interactive Website & Fumadocs Portal:** Redesigned landing experience (`dicta-orpin.vercel.app`) with an interactive 2D canvas dictation console, WebGL2 refractive `$0` showcase, sticky workflow cards, and a full Fumadocs documentation portal (`/docs`) featuring interactive architecture diagrams, IPC channel maps, and platform matrices.
 
 ---
 

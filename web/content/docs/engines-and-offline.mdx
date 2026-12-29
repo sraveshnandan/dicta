@@ -1,0 +1,31 @@
+---
+title: Speech Engines & Offline Mode
+description: Sub-400ms Groq Cloud Whisper + AI Polish, automatic 429 retry fallback, and 100% offline whisper.cpp GGML models.
+---
+
+Dicta supports both ultra-fast cloud inference via Groq LPUs and 100% offline transcription via `whisper.cpp`.
+
+## Cloud Engine: Groq Whisper + Llama Polish
+
+- **Speech-to-Text**: `whisper-large-v3-turbo` (default) or `whisper-large-v3`.
+- **AI Polish**: Uses your available Groq chat model (e.g. `llama-3.1-8b-instant` or `llama-3.3-70b-versatile`) to remove filler words, fix punctuation/capitalization, resolve mid-sentence backtracking, and apply your active style mode.
+- **Custom Dictionary Biasing**: Your custom terms (framework names, acronyms, teammate names) are injected into the Whisper prompt so technical vocabulary is spelled right on the first pass.
+- **Automatic Retry & Fallback**: `src/main/groq.js` handles transient network errors and HTTP `429` rate limits gracefully, falling back to `whisper.cpp` if offline fallback is enabled.
+
+## Offline Engine: `whisper.cpp` (`src/main/offline.js`)
+
+When you are on a plane, behind a strict firewall, or want zero network traffic, Dicta runs transcription locally using `whisper-cli` and GGML models:
+
+| Model ID | Size | Speed | Best For |
+| --- | --- | --- | --- |
+| `ggml-tiny.en` | ~75 MB | Fastest | Older laptops / low-RAM machines |
+| `ggml-base.en` | ~142 MB | Very fast | **Recommended default** for most laptops |
+| `ggml-small` | ~466 MB | Balanced | Multilingual & higher accuracy |
+| `ggml-medium` | ~1.5 GB | High accuracy | Desktops with strong CPU / Apple Silicon |
+
+### Setting Up Offline Mode
+
+1. Open **Settings -> Offline & Models**.
+2. Dicta automatically detects your CPU/RAM/platform and highlights the **best recommended model** for your machine.
+3. Click **Download Model** (`offline:downloadModel`) and **Install / Locate `whisper-cli`** (`offline:installCli` or `offline:browse`).
+4. Toggle **Offline Fallback (`whisper.cpp`)** on so Dicta switches seamlessly whenever your network or Groq key is unavailable.

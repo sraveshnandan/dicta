@@ -1,0 +1,36 @@
+---
+title: Quickstart & Setup
+description: Install Dicta on Linux, Windows, or macOS and complete your first dictation in under two minutes.
+---
+
+## 1. Install Dicta
+
+Download the latest release for your OS from [GitHub Releases](https://github.com/sraveshnandan/dicta/releases/latest):
+
+- **Linux**: `.AppImage` or `.deb` (`x64`)
+- **Windows 10 / 11**: NSIS `.exe` installer (supports custom install directory & background auto-updates)
+- **macOS**: Universal `.dmg` (Apple Silicon & Intel)
+
+## 2. Configure Your Free Groq API Key (Optional for Offline)
+
+Dicta uses **Bring Your Own Key (BYOK)** so you never pay a subscription:
+
+1. Visit [console.groq.com/keys](https://console.groq.com/keys) and create a free API key (`gsk_...`).
+2. Groq's free tier includes **28,800 seconds (8 hours) of Whisper transcription per day**.
+3. Open Dicta **Settings -> General & API**, paste your key, and click **Verify Key**.
+4. Dicta encrypts your key immediately with your OS keychain (`safeStorage`) and lists all available Groq Whisper & Llama models.
+
+Prefer zero cloud calls? Skip the Groq key and enable **Offline Fallback (`whisper.cpp`)** in **Settings -> Offline & Models**.
+
+## 3. Start Dictating Anywhere
+
+1. Place your cursor in any app (VS Code, T3 Code, Slack, Gmail, Terminal).
+2. Press **`Ctrl+Shift+Space`** (or your custom shortcut in **Settings -> Shortcuts**).
+3. Watch the frosted **Apple Glass Pill** appear, stream your words live, and sweep away filler words (`um`, `uh`, `like`).
+4. Press the shortcut again (or wait **1.2s** if **Auto-Stop on Silence** is enabled) to paste polished text straight at your cursor.
+
+## 4. Recommended First-Run Settings
+
+- **Always-Warm Mic**: Keeps the audio stream primed on standby for `0ms` capture start so your first syllable is never clipped.
+- **Auto-Paste at Cursor**: Automatically pastes at your cursor and optionally restores your previous clipboard afterward (**Restore Previous Clipboard**).
+- **Auto-Tone Matching**: Adapts formatting automatically based on your active app (concise code/CLI tone in editors, polite prose in email).

@@ -224,7 +224,7 @@ export default function HeroAppStage() {
                 <span>{session.label}</span>
                 <span className="hs-tone-chip">{session.tone}</span>
               </div>
-              <p className="hs-main-sub">{session.app} — Auto-matched active window</p>
+              <p className="hs-main-sub">{session.app} · Auto-matched active window</p>
             </div>
             <div className={`hs-pill-hud ${isListening ? 'listening' : ''}`}>
               <span className="hs-hud-dot" />
@@ -248,6 +248,28 @@ export default function HeroAppStage() {
               </div>
             ))}
           </div>
+
+          {isListening && (
+            <div
+              style={{
+                marginTop: 12,
+                padding: '10px 14px',
+                borderRadius: 14,
+                background: 'linear-gradient(180deg, rgba(36, 36, 38, 0.9) 0%, rgba(20, 20, 22, 0.94) 100%)',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                boxShadow: '0 14px 32px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.16)',
+                color: '#f5f5f3',
+                fontSize: 12.5,
+              }}
+            >
+              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', color: '#e85535', marginBottom: 4 }}>
+                LIVE · APPLE GLASS PILL
+              </div>
+              <div>
+                hey team <span style={{ textDecoration: 'line-through', opacity: 0.45 }}>um</span> the Linux AppImage build is <span style={{ textDecoration: 'line-through', opacity: 0.45 }}>uh</span> ready for testing
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right Details Inspector */}
@@ -263,8 +285,8 @@ export default function HeroAppStage() {
             <div className="hs-meta-card">
               <Cpu size={13} />
               <div>
-                <div className="hs-meta-val">whisper-large-v3-turbo</div>
-                <div className="hs-meta-sub">Groq STT · {session.latency}</div>
+                <div className="hs-meta-val">16kHz PCM · whisper-v3-turbo</div>
+                <div className="hs-meta-sub">Groq STT + Local Fallback · {session.latency}</div>
               </div>
             </div>
             <div className="hs-meta-card">

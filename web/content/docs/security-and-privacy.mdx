@@ -1,0 +1,31 @@
+---
+title: Security, SafeStorage & Incognito
+description: How Dicta protects your API keys, keeps dictation history local with word-level diffs, and supports zero-disk Incognito Mode.
+---
+
+Dicta is designed so your voice audio and API credentials never pass through any third-party proxy owned by Dicta.
+
+## 1. OS SafeStorage Key Encryption (`src/main/store.js`)
+
+- Your Groq API key is encrypted at rest using Electron's `safeStorage.encryptString(...)`, backed by:
+  - **macOS**: Keychain
+  - **Windows**: DPAPI
+  - **Linux**: Secret Service / `gnome-keyring` / `kwallet`
+- Keys are never logged to stdout or renderer DevTools.
+
+## 2. Direct Machine-to-Groq Transport
+
+- In cloud mode, audio is buffered in memory as a `16kHz` mono WAV and sent **directly over HTTPS** from your computer to `api.groq.com` using your own key.
+- In offline mode (`whisper.cpp`), **zero network requests** are made.
+
+## 3. Local History & Word-Level Diffs
+
+- Every normal dictation is saved locally in your app data folder with both `raw` and `cleaned` text so you can inspect exact word-level diffs, copy, re-paste, or re-run with a different style mode.
+- You can export or restore a full JSON backup anytime via **Settings -> Data & Backup** (`backup:export`, `backup:import`).
+
+## 4. Incognito Mode (Zero Disk Writes)
+
+Enable **Incognito Mode (Don't Save History)** in **Settings -> Privacy**:
+
+- Dictations are transcribed, polished, and pasted **strictly in RAM**.
+- Nothing is written to `history`, nothing is exposed to `dicta mcp`, and no temporary audio files remain on disk.

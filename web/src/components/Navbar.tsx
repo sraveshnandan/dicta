@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { Sun, Moon, Menu, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import GitHubStarButton from './GitHubStarButton';
 
 export function DictaMark({ size = 22 }: { size?: number }) {
@@ -19,26 +19,7 @@ export function DictaMark({ size = 22 }: { size?: number }) {
 }
 
 export default function Navbar({ active = '' }: { active?: string }) {
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    const sync = () => {
-      const cur = (document.documentElement.getAttribute('data-theme') as 'light' | 'dark') || 'dark';
-      setTheme(cur);
-    };
-    sync();
-    window.addEventListener('dicta-theme-change', sync);
-    return () => window.removeEventListener('dicta-theme-change', sync);
-  }, []);
-
-  function toggleTheme() {
-    const next = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-    localStorage.setItem('dicta_theme', next);
-    document.documentElement.setAttribute('data-theme', next);
-    window.dispatchEvent(new Event('dicta-theme-change'));
-  }
 
   return (
     <header className="nav-wrap">
@@ -57,15 +38,6 @@ export default function Navbar({ active = '' }: { active?: string }) {
         </div>
 
         <div className="nav-actions">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="theme-btn"
-            aria-label="Toggle theme"
-            title="Toggle light/dark mode"
-          >
-            {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-          </button>
           <GitHubStarButton variant="nav" />
           <Link href="/#download" className="btn-nav-primary">Get Dicta</Link>
           <button
