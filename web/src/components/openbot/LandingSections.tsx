@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Download, Terminal, Mic, Shield, Sparkles } from 'lucide-react';
+import { ArrowUpRight, ChevronDown, Download, Terminal, Mic, Shield, Sparkles } from 'lucide-react';
 import { DictaMark } from '../Navbar';
 import GitHubStarButton from '../GitHubStarButton';
 import LaserFlow from '../reactbits/LaserFlow';
@@ -10,24 +10,24 @@ import { OpenBotMachineConsole, RefractiveZeroPricing } from './MachineConsole';
 
 const PLATFORMS = [
   {
-    id: 'linux',
-    label: 'Linux',
-    meta: 'x64 · AppImage & .deb',
-    bg: '#f2bf5e',
+    id: 'macos',
+    label: 'macOS',
+    meta: 'macOS 13+ · Apple silicon (.dmg)',
+    bg: '#cfa2fa',
     href: 'https://github.com/sraveshnandan/dicta/releases/latest',
   },
   {
     id: 'windows',
     label: 'Windows',
-    meta: 'Windows 10+ · NSIS .exe',
-    bg: '#85e89d',
+    meta: 'Windows 10+ · x64 NSIS (.exe)',
+    bg: '#5fd384',
     href: 'https://github.com/sraveshnandan/dicta/releases/latest',
   },
   {
-    id: 'macos',
-    label: 'macOS',
-    meta: 'Apple silicon · .dmg',
-    bg: '#b89cf8',
+    id: 'linux',
+    label: 'Linux',
+    meta: 'x64 · AppImage & .deb',
+    bg: '#ecc068',
     href: 'https://github.com/sraveshnandan/dicta/releases/latest',
   },
 ];
@@ -48,10 +48,15 @@ function PlatformOsIcon({ os }: { os: 'macos' | 'windows' | 'linux' }) {
     );
   }
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="4" width="18" height="16" rx="3" />
-      <path d="m8 10 3 2-3 2" />
-      <path d="M13 14h3" />
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 2.5c-2.6 0-4.2 1.8-4.2 4.6 0 1.3-.3 2.5-1.1 3.7-1.1 1.6-1.9 3.3-1.9 5 0 2.3 1.4 3.9 3.5 4.5.4 1.1 1.8 1.7 3.7 1.7s3.3-.6 3.7-1.7c2.1-.6 3.5-2.2 3.5-4.5 0-1.7-.8-3.4-1.9-5-.8-1.2-1.1-2.4-1.1-3.7 0-2.8-1.6-4.6-4.2-4.6z" />
+      <circle cx="10.4" cy="6.2" r="0.7" fill="currentColor" stroke="none" />
+      <circle cx="13.6" cy="6.2" r="0.7" fill="currentColor" stroke="none" />
+      <path d="M10.5 8.1c.9.7 2.1.7 3 0" />
+      <path d="M8.8 11.4c-.9 2.4-.7 5.2.7 6.8" />
+      <path d="M15.2 11.4c.9 2.4.7 5.2-.7 6.8" />
+      <path d="M7.2 20.5c1 .4 2.2.3 2.9-.2" />
+      <path d="M16.8 20.5c-1 .4-2.2.3-2.9-.2" />
     </svg>
   );
 }
@@ -658,13 +663,18 @@ export function OpenBotDownloadSection() {
                 className="ob-dl-card"
                 style={{ backgroundColor: p.bg }}
               >
-                <span className="ob-dl-badge">AVAILABLE</span>
-                <div>
-                  <div style={{ fontSize: 28, fontWeight: 750, letterSpacing: '-0.04em' }}>{p.label}</div>
-                  <div style={{ fontSize: 13.5, opacity: 0.8, marginTop: 4 }}>{p.meta}</div>
+                <div className="ob-dl-top">
+                  <span className="ob-dl-os-icon">
+                    <PlatformOsIcon os={p.id as 'macos' | 'windows' | 'linux'} />
+                  </span>
+                  <span className="ob-dl-badge">AVAILABLE</span>
                 </div>
-                <div style={{ fontSize: 14, fontWeight: 650 }}>
-                  Download for {p.label} →
+                <div className="ob-dl-bottom">
+                  <div className="ob-dl-title">{p.label}</div>
+                  <div className="ob-dl-meta">{p.meta}</div>
+                  <div className="ob-dl-cta">
+                    Download for {p.label} <ArrowUpRight size={15} />
+                  </div>
                 </div>
               </a>
             ))}
