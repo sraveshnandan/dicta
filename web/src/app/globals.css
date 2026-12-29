@@ -4595,18 +4595,26 @@
   line-height: 1.55;
   color: #9a9aa4;
 }
-.ob-hiw-stage {
+.ob-hiw-chassis-wrap {
   position: sticky;
   top: 96px;
+  width: 100%;
+  height: 468px;
   border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #0d0d10;
-  min-height: 430px;
-  overflow: hidden;
-  display: flex;
-  align-items: flex-end;
-  padding: 20px;
-  box-shadow: 0 32px 72px rgba(0, 0, 0, 0.55);
+  transition: transform 140ms ease-out;
+  filter: drop-shadow(0 28px 60px rgba(0, 0, 0, 0.55));
+}
+.ob-hiw-chassis-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+@media (max-width: 900px) {
+  .ob-hiw-chassis-wrap {
+    position: relative;
+    top: auto;
+    height: 450px;
+  }
 }
 .ob-hiw-canvas,
 .ob-hiw-fallback {
