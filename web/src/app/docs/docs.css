@@ -5,3 +5,18 @@
 @source '../../node_modules/fumadocs-ui/dist/**/*.js';
 @source '../components/docs/**/*.tsx';
 @source '../../content/docs/**/*.mdx';
+
+/* Keep Fumadocs dark theme authoritative on /docs */
+:root,
+html.dark {
+  color-scheme: dark;
+  --bg: var(--color-fd-background, #0d0d0d);
+  --ink: var(--color-fd-foreground, #fafafa);
+}
+
+@layer base {
+  body {
+    background-color: var(--color-fd-background);
+    color: var(--color-fd-foreground);
+  }
+}

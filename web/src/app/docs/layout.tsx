@@ -8,7 +8,9 @@ export default function DocsRootLayout({ children }: { children: ReactNode }) {
   return (
     <RootProvider
       theme={{
+        enabled: true,
         defaultTheme: 'dark',
+        forcedTheme: 'dark',
         enableSystem: false,
       }}
       search={{
@@ -17,6 +19,7 @@ export default function DocsRootLayout({ children }: { children: ReactNode }) {
     >
       <DocsLayout
         tree={source.pageTree}
+        themeSwitch={{ enabled: false }}
         nav={{
           title: (
             <span className="flex items-center gap-2 font-semibold tracking-tight">

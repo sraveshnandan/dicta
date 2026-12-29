@@ -13,11 +13,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" data-theme="dark" className={`${inter.variable} ${mono.variable} dark`} suppressHydrationWarning>
       <body>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('dicta_theme')||'dark';var a=localStorage.getItem('dicta_accent')||'ember';document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-accent',a);}catch(e){}})();`,
+            __html: `(function(){try{document.documentElement.setAttribute('data-theme','dark');var a=localStorage.getItem('dicta_accent')||'ember';document.documentElement.setAttribute('data-accent',a);}catch(e){}})();`,
           }}
         />
         {children}
