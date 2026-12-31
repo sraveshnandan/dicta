@@ -56,15 +56,19 @@ export function OpenBotDotMatrixSection() {
       typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     let rafId = 0;
+    let inView = false;
+    let cssW = 300;
+    let cssH = 220;
     const start = performance.now();
     // Smooth interpolation state for ring morphing
     let modeMix = 0; // 0 = centered white ring, 1 = red/ember target rings
     let focusX = 0.5;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const cssW = Math.max(300, canvas.clientWidth);
-      const cssH = Math.max(220, canvas.clientHeight);
+      const maxDpr = window.innerWidth < 768 ? 1.5 : 2;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+      cssW = Math.max(300, canvas.clientWidth);
+      cssH = Math.max(220, canvas.clientHeight);
       const w = Math.floor(cssW * dpr);
       const h = Math.floor(cssH * dpr);
       if (canvas.width !== w || canvas.height !== h) {
@@ -72,11 +76,10 @@ export function OpenBotDotMatrixSection() {
         canvas.height = h;
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      return { cssW, cssH };
     };
 
     const render = (now: number) => {
-      const { cssW, cssH } = resize();
+      rafId = 0;
       const t = reducedMotion ? 0 : (now - start) * 0.001;
 
       // Auto-cycle between centered white ring (2.2s) and 4-column ember radar (3.8s) when not hovered
@@ -178,15 +181,39 @@ export function OpenBotDotMatrixSection() {
         }
       }
 
-      if (!reducedMotion) {
+      if (!reducedMotion && inView && !document.hidden) {
         rafId = requestAnimationFrame(render);
       }
     };
 
-    rafId = requestAnimationFrame(render);
+    const scheduleRender = () => {
+      if (!rafId && inView && !document.hidden) {
+        rafId = requestAnimationFrame(render);
+      }
+    };
+
+    resize();
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry?.isIntersecting ?? false;
+        if (inView) scheduleRender();
+        else if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      },
+      { rootMargin: '120px 0px' }
+    );
+    io.observe(canvas);
+    const onVis = () => {
+      if (!document.hidden && inView) scheduleRender();
+    };
+    document.addEventListener('visibilitychange', onVis);
     window.addEventListener('resize', resize);
     return () => {
       cancelAnimationFrame(rafId);
+      io.disconnect();
+      document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('resize', resize);
     };
   }, []);
