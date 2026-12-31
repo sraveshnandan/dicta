@@ -28,6 +28,7 @@ const DEFAULT_STATE = {
     restoreClipboard: true,
     autoStopSilence: false,
     aiClean: true,
+    cleanupIntensity: 'balanced',
     notify: true,
     showPill: true,
     warmMic: false,

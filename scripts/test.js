@@ -68,6 +68,11 @@ test('WAV encoder rejects silence, short taps (< 0.25s), and accepts valid speec
   assert.ok(wav.byteLength > 6400);
   assert.equal(String.fromCharCode(...wav.slice(0, 4)), 'RIFF');
   assert.equal(String.fromCharCode(...wav.slice(8, 12)), 'WAVE');
+  assert.equal(String.fromCharCode(...wav.slice(12, 16)), 'fmt ');
+  const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+  assert.equal(view.getUint32(16, true), 16);
+  assert.equal(view.getUint16(20, true), 1);
+  assert.equal(view.getUint32(24, true), 16000);
 });
 
 test('HTML & CSS files exist and contain required element IDs', () => {
@@ -96,6 +101,10 @@ test('acceleratorToHyprKey converts Electron accelerators to Hyprland format', (
   const { acceleratorToHyprKey } = require(path.join(rootDir, 'src/main/platform.js'));
   assert.equal(acceleratorToHyprKey('CommandOrControl+Shift+Space'), 'CTRL+SHIFT+space');
   assert.equal(acceleratorToHyprKey('Shift+Alt+Z'), 'SHIFT+ALT+Z');
+  assert.equal(acceleratorToHyprKey('CommandOrControl+Enter'), 'CTRL+Return');
+  assert.equal(acceleratorToHyprKey('Alt+Backspace'), 'ALT+BackSpace');
+  assert.equal(acceleratorToHyprKey('Shift+Tab'), 'SHIFT+Tab');
+  assert.equal(acceleratorToHyprKey('Super+Left'), 'SUPER+Left');
   assert.equal(acceleratorToHyprKey('Escape'), null);
 });
 
@@ -232,4 +241,238 @@ test('mcp/server.js handles JSON-RPC initialize, tools/list, and excludes incogn
   const notes = callTool('dicta_list_notes', { query: 'Standup' }, tmpStore);
   assert.equal(notes.length, 1);
   fs.unlinkSync(tmpStore);
+});
+
+test('groq.js deterministicClean and cleanupIntensity prompts behave as expected', () => {
+  const { deterministicClean, buildCleanupSystemPrompt } = require(path.join(rootDir, 'src/main/groq.js'));
+  const cleaned = deterministicClean('um hello world uh this is clean , you know');
+  assert.equal(cleaned, 'Hello world this is clean.');
+
+  const light = buildCleanupSystemPrompt({ mode: 'clean', text: 'hello', cleanupIntensity: 'light' });
+  const rewrite = buildCleanupSystemPrompt({ mode: 'clean', text: 'hello', cleanupIntensity: 'rewrite' });
+  assert.ok(light.includes('Cleanup intensity: LIGHT'));
+  assert.ok(rewrite.includes('Cleanup intensity: REWRITE'));
+});
+
+test('renderer index.html includes Cleanup Intensity, Export .md, and Import Project Terms controls', () => {
+  const html = fs.readFileSync(path.join(rootDir, 'src/renderer/index.html'), 'utf8');
+  assert.ok(html.includes('id="cleanupIntensitySelector"'));
+  assert.ok(html.includes('id="exportNoteMdBtn"'));
+  assert.ok(html.includes('id="importRepoTermsBtn"'));
+});
+
+async function withMockedPlatform({ platform, env = {}, execFileImpl, spawnImpl }, fn) {
+  const Module = require('node:module');
+  const { EventEmitter } = require('node:events');
+  const origLoad = Module._load;
+  const origPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
+  const origEnv = { ...process.env };
+  const platformPath = path.join(rootDir, 'src/main/platform.js');
+  delete require.cache[platformPath];
+
+  let clipText = '';
+  const mockElectron = {
+    clipboard: {
+      readText: () => clipText,
+      writeText: (t) => { clipText = String(t ?? ''); }
+    }
+  };
+  const execFileFn = (cmd, args, opts, cb) => {
+    const callback = typeof opts === 'function' ? opts : cb;
+    const execArgs = Array.isArray(args) ? args : [];
+    try {
+      const res = execFileImpl ? execFileImpl(cmd, execArgs) : { stdout: '', stderr: '' };
+      callback(null, res.stdout || '', res.stderr || '');
+    } catch (err) {
+      callback(err, '', err.message || '');
+    }
+  };
+  execFileFn[require('node:util').promisify.custom] = async (cmd, args) => {
+    const execArgs = Array.isArray(args) ? args : [];
+    const res = execFileImpl ? execFileImpl(cmd, execArgs) : { stdout: '', stderr: '' };
+    return { stdout: res.stdout || '', stderr: res.stderr || '' };
+  };
+  const mockChildProcess = {
+    execFile: execFileFn,
+    execFileSync: () => '',
+    spawn: (cmd, args, opts) => {
+      if (spawnImpl) return spawnImpl(cmd, args, opts);
+      const p = new EventEmitter();
+      p.stdin = { write: () => {}, end: () => {}, writable: true };
+      p.stdout = new EventEmitter();
+      setTimeout(() => p.emit('close', 0), 5);
+      return p;
+    }
+  };
+
+  Object.defineProperty(process, 'platform', { value: platform, configurable: true });
+  for (const [k, v] of Object.entries(env)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+
+  Module._load = function (request, parent, isMain) {
+    if (request === 'electron') return mockElectron;
+    if (request === 'child_process') return mockChildProcess;
+    return origLoad.call(this, request, parent, isMain);
+  };
+
+  try {
+    const plat = require(platformPath);
+    await fn(plat, { getClip: () => clipText, setClip: (t) => { clipText = t; } });
+  } finally {
+    delete require.cache[platformPath];
+    Module._load = origLoad;
+    Object.defineProperty(process, 'platform', origPlatform);
+    for (const k of Object.keys(process.env)) {
+      if (!(k in origEnv)) delete process.env[k];
+    }
+    Object.assign(process.env, origEnv);
+  }
+}
+
+test('Platform simulation (Linux Wayland/Hyprland): capabilities, send_shortcut paste, enter, grabSelectedText', async () => {
+  const calls = [];
+  let wlClip = '';
+  await withMockedPlatform({
+    platform: 'linux',
+    env: { WAYLAND_DISPLAY: 'wayland-1', HYPRLAND_INSTANCE_SIGNATURE: 'hypr-sig' },
+    execFileImpl: (cmd, args) => {
+      calls.push([cmd, ...args]);
+      if (cmd === 'which') {
+        if (['hyprctl', 'wl-copy', 'wl-paste'].includes(args[0])) return { stdout: `/usr/bin/${args[0]}\n` };
+        throw new Error('not found');
+      }
+      if (cmd === 'wl-paste') return { stdout: wlClip };
+      return { stdout: 'ok\n' };
+    },
+    spawnImpl: (cmd) => {
+      const { EventEmitter } = require('node:events');
+      const p = new EventEmitter();
+      let buf = '';
+      p.stdin = { write: (d) => { buf += d; }, end: () => { if (cmd === 'wl-copy') wlClip = buf; }, writable: true };
+      p.stdout = new EventEmitter();
+      setTimeout(() => p.emit('close', 0), 5);
+      return p;
+    }
+  }, async (plat) => {
+    const caps = await plat.getCapabilities();
+    assert.equal(caps.isWayland, true);
+    assert.equal(caps.hyprctl, true);
+    assert.equal(caps.canAutoPaste, true);
+
+    const pasteTerm = await plat.pasteTextAtCursor('hello world', { appName: 'kitty', title: 'zsh' });
+    assert.equal(pasteTerm.pasted, true);
+    assert.equal(pasteTerm.method, 'hyprctl (Ctrl+Shift+V)');
+    assert.ok(calls.some((c) => c[0] === 'hyprctl' && c[2].includes('mods = "CTRL SHIFT"')));
+
+    const entered = await plat.pressEnterKey();
+    assert.equal(entered, true);
+    assert.ok(calls.some((c) => c[0] === 'hyprctl' && c[2].includes('key = "Return"')));
+
+    wlClip = 'prior clipboard';
+    const grabbed = await plat.grabSelectedText();
+    assert.equal(typeof grabbed, 'string');
+    assert.ok(calls.some((c) => c[0] === 'hyprctl' && c[2].includes('key = "c"')));
+  });
+});
+
+test('Platform simulation (Linux X11): capabilities, xdotool paste, and active app context', async () => {
+  const calls = [];
+  await withMockedPlatform({
+    platform: 'linux',
+    env: { WAYLAND_DISPLAY: undefined, HYPRLAND_INSTANCE_SIGNATURE: undefined },
+    execFileImpl: (cmd, args) => {
+      calls.push([cmd, ...args]);
+      if (cmd === 'which') {
+        if (args[0] === 'xdotool') return { stdout: '/usr/bin/xdotool\n' };
+        throw new Error('not found');
+      }
+      if (cmd === 'xdotool' && args[0] === 'getactivewindow') return { stdout: '12345\n' };
+      if (cmd === 'xdotool' && args[0] === 'getwindowclassname') return { stdout: 'Code\n' };
+      if (cmd === 'xdotool' && args[0] === 'getwindowname') return { stdout: 'main.js - Visual Studio Code\n' };
+      return { stdout: '' };
+    }
+  }, async (plat) => {
+    const caps = await plat.getCapabilities();
+    assert.equal(caps.isWayland, false);
+    assert.equal(caps.xdotool, true);
+    assert.equal(caps.canAutoPaste, true);
+
+    const ctx = await plat.getActiveAppContext();
+    assert.deepEqual(ctx, { appName: 'Code', title: 'main.js - Visual Studio Code' });
+
+    const pasteRes = await plat.pasteTextAtCursor('test x11', ctx);
+    assert.equal(pasteRes.pasted, true);
+    assert.equal(pasteRes.method, 'xdotool');
+    assert.ok(calls.some((c) => c[0] === 'xdotool' && c.includes('ctrl+v')));
+  });
+});
+
+test('Platform simulation (Windows win32): warm PowerShell worker paste, enter, and active app context', async () => {
+  const cmds = [];
+  await withMockedPlatform({
+    platform: 'win32',
+    spawnImpl: () => {
+      const { EventEmitter } = require('node:events');
+      const p = new EventEmitter();
+      p.killed = false;
+      p.stdout = new EventEmitter();
+      p.stdin = {
+        writable: true,
+        write: (line) => {
+          const cmd = String(line).trim();
+          cmds.push(cmd);
+          setTimeout(() => {
+            if (cmd === 'CTX') p.stdout.emit('data', Buffer.from('CTX:Code|app.js - VS Code\n'));
+            else p.stdout.emit('data', Buffer.from('OK\n'));
+          }, 5);
+        }
+      };
+      setTimeout(() => p.stdout.emit('data', Buffer.from('READY\n')), 10);
+      return p;
+    }
+  }, async (plat) => {
+    const pasteRes = await plat.pasteTextAtCursor('hello windows');
+    assert.equal(pasteRes.pasted, true);
+    assert.equal(pasteRes.method, 'win32-warm');
+
+    const enterOk = await plat.pressEnterKey();
+    assert.equal(enterOk, true);
+
+    const ctx = await plat.getActiveAppContext();
+    assert.deepEqual(ctx, { appName: 'Code', title: 'app.js - VS Code' });
+    assert.deepEqual(cmds, ['PASTE', 'ENTER', 'CTX']);
+  });
+});
+
+test('Platform simulation (macOS darwin): osascript paste, comma-safe title parsing, and Accessibility hint', async () => {
+  let denyPerm = false;
+  await withMockedPlatform({
+    platform: 'darwin',
+    execFileImpl: (cmd, args) => {
+      assert.equal(cmd, 'osascript');
+      const script = args[1] || '';
+      if (script.includes('frontmost is true')) {
+        return { stdout: 'Mail|||Inbox (3), user@example.com\n' };
+      }
+      if (denyPerm) {
+        throw new Error('System Events got an error: osascript is not allowed assistive access. (-1002)');
+      }
+      return { stdout: '' };
+    }
+  }, async (plat) => {
+    const ctx = await plat.getActiveAppContext();
+    assert.deepEqual(ctx, { appName: 'Mail', title: 'Inbox (3), user@example.com' });
+
+    const pasteOk = await plat.pasteTextAtCursor('hello mac', ctx);
+    assert.equal(pasteOk.pasted, true);
+    assert.equal(pasteOk.method, 'osascript');
+
+    denyPerm = true;
+    const pasteDenied = await plat.pasteTextAtCursor('hello mac', ctx);
+    assert.equal(pasteDenied.pasted, false);
+    assert.equal(pasteDenied.method, 'clipboard-only');
+    assert.ok(pasteDenied.note.includes('Privacy & Security -> Accessibility'));
+  });
 });

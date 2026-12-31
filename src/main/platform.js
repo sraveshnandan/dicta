@@ -1,5 +1,5 @@
 const { clipboard } = require('electron');
-const { execFile, spawn } = require('child_process');
+const { execFile, execFileSync, spawn } = require('child_process');
 const { promisify } = require('util');
 
 const execFileAsync = promisify(execFile);
@@ -43,14 +43,16 @@ async function writeClipboard(text) {
 const TERMINAL_APP_RE = /\b(kitty|alacritty|ghostty|wezterm|foot|konsole|gnome-terminal|xfce4-terminal|terminator)\b/i;
 
 let winWorker = null;
+let winWorkerReady = null;
 let winWorkerQueue = [];
 
 function getWinWorker() {
   if (process.platform !== 'win32') return null;
-  if (winWorker && !winWorker.killed) return winWorker;
-  const { spawn } = require('child_process');
+  if (winWorker && !winWorker.killed) return { proc: winWorker, ready: winWorkerReady };
   const script = `
 Add-Type -AssemblyName System.Windows.Forms
+$sig = '[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);'
+$fgType = Add-Type -MemberDefinition $sig -Name DictaWin -Namespace Dicta -PassThru
 [Console]::Out.WriteLine("READY")
 while ($true) {
   $line = [Console]::In.ReadLine()
@@ -61,12 +63,27 @@ while ($true) {
   } elseif ($line -eq "COPY") {
     [System.Windows.Forms.SendKeys]::SendWait("^c")
     [Console]::Out.WriteLine("OK")
+  } elseif ($line -eq "ENTER") {
+    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+    [Console]::Out.WriteLine("OK")
+  } elseif ($line -eq "CTX") {
+    try {
+      $h = $fgType::GetForegroundWindow(); $p = 0; $null = $fgType::GetWindowThreadProcessId($h, [ref]$p)
+      $proc = Get-Process -Id $p -ErrorAction SilentlyContinue
+      if ($proc) { [Console]::Out.WriteLine("CTX:" + $proc.ProcessName + "|" + $proc.MainWindowTitle) }
+      else { [Console]::Out.WriteLine("CTX:|") }
+    } catch { [Console]::Out.WriteLine("CTX:|") }
   }
 }`;
   const encoded = Buffer.from(script, 'utf16le').toString('base64');
   winWorker = spawn('powershell', ['-NoProfile', '-NoLogo', '-NonInteractive', '-EncodedCommand', encoded], {
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'ignore']
+  });
+  let resolveReady;
+  winWorkerReady = new Promise((r) => {
+    resolveReady = r;
+    setTimeout(() => r(false), 4000);
   });
   let buf = '';
   winWorker.stdout.on('data', (chunk) => {
@@ -75,26 +92,35 @@ while ($true) {
     while ((nl = buf.indexOf('\n')) !== -1) {
       const line = buf.slice(0, nl).trim();
       buf = buf.slice(nl + 1);
-      if (line === 'OK' && winWorkerQueue.length) {
+      if (line === 'READY') {
+        resolveReady(true);
+      } else if (line === 'OK' && winWorkerQueue.length) {
         const resolve = winWorkerQueue.shift();
         resolve(true);
+      } else if (line.startsWith('CTX:') && winWorkerQueue.length) {
+        const resolve = winWorkerQueue.shift();
+        resolve(line.slice(4));
       }
     }
   });
   winWorker.on('exit', () => {
     winWorker = null;
+    winWorkerReady = null;
+    resolveReady(false);
     while (winWorkerQueue.length) {
       const resolve = winWorkerQueue.shift();
       resolve(false);
     }
   });
-  return winWorker;
+  return { proc: winWorker, ready: winWorkerReady };
 }
 
-function sendWinKey(cmd, timeoutMs = 2500) {
+async function sendWinKey(cmd, timeoutMs = 2500) {
+  const w = getWinWorker();
+  if (!w || !w.proc || !w.proc.stdin.writable) return false;
+  await w.ready;
+  if (!w.proc || w.proc.killed || !w.proc.stdin.writable) return false;
   return new Promise((resolve) => {
-    const w = getWinWorker();
-    if (!w || !w.stdin.writable) return resolve(false);
     const timer = setTimeout(() => {
       const idx = winWorkerQueue.indexOf(done);
       if (idx >= 0) winWorkerQueue.splice(idx, 1);
@@ -105,7 +131,7 @@ function sendWinKey(cmd, timeoutMs = 2500) {
       resolve(ok);
     }
     winWorkerQueue.push(done);
-    w.stdin.write(`${cmd}\n`);
+    w.proc.stdin.write(`${cmd}\n`);
   });
 }
 
@@ -124,6 +150,19 @@ async function pasteTextAtCursor(text, appContext = null) {
       const isTerminal = TERMINAL_APP_RE.test(`${ctx.appName || ''} ${ctx.title || ''}`);
       const isWayland = Boolean(process.env.WAYLAND_DISPLAY);
 
+      if (isWayland && process.env.HYPRLAND_INSTANCE_SIGNATURE && await hasCmd('hyprctl')) {
+        try {
+          const mods = isTerminal ? 'CTRL SHIFT' : 'CTRL';
+          await execFileAsync(
+            'hyprctl',
+            ['eval', `hl.dispatch(hl.dsp.send_shortcut({ mods = "${mods}", key = "v", window = "activewindow" }))`],
+            { timeout: 2500 }
+          );
+          return { pasted: true, method: isTerminal ? 'hyprctl (Ctrl+Shift+V)' : 'hyprctl (Ctrl+V)' };
+        } catch {
+          // Fall through to wtype / ydotool / xdotool
+        }
+      }
       if (isWayland && await hasCmd('wtype')) {
         try {
           const args = isTerminal
@@ -133,15 +172,6 @@ async function pasteTextAtCursor(text, appContext = null) {
           return { pasted: true, method: isTerminal ? 'wtype (Ctrl+Shift+V)' : 'wtype' };
         } catch {
           // Fall through to next paste helper
-        }
-      }
-      if (isWayland && process.env.HYPRLAND_INSTANCE_SIGNATURE && await hasCmd('hyprctl')) {
-        try {
-          const shortcut = isTerminal ? 'CTRL SHIFT, V, activewindow' : 'CTRL, V, activewindow';
-          await execFileAsync('hyprctl', ['eval', `hl.dispatch('sendshortcut', '${shortcut}')`], { timeout: 2500 });
-          return { pasted: true, method: isTerminal ? 'hyprctl (Ctrl+Shift+V)' : 'hyprctl (Ctrl+V)' };
-        } catch {
-          // Fall through
         }
       }
       if (await hasCmd('ydotool')) {
@@ -190,10 +220,13 @@ async function pasteTextAtCursor(text, appContext = null) {
       return { pasted: true, method: 'osascript' };
     }
   } catch (err) {
+    const isMacPerm = process.platform === 'darwin' && /1002|not allowed assistive access|System Events/i.test(err.message || '');
     return {
       pasted: false,
       method: 'clipboard-only',
-      note: `Copied to clipboard (auto-paste failed: ${err.message})`
+      note: isMacPerm
+        ? 'Copied to clipboard. Enable Dicta in System Settings -> Privacy & Security -> Accessibility for auto-paste.'
+        : `Copied to clipboard (auto-paste failed: ${err.message})`
     };
   }
 
@@ -210,6 +243,10 @@ async function pressEnterKey() {
         await execFileAsync('wtype', ['-k', 'Return'], { timeout: 2000 });
         return true;
       }
+      if (process.env.WAYLAND_DISPLAY && process.env.HYPRLAND_INSTANCE_SIGNATURE && await hasCmd('hyprctl')) {
+        await execFileAsync('hyprctl', ['eval', 'hl.dispatch(hl.dsp.send_shortcut({ mods = "", key = "Return", window = "activewindow" }))'], { timeout: 2000 });
+        return true;
+      }
       if (await hasCmd('ydotool')) {
         await execFileAsync('ydotool', ['key', '28:1', '28:0'], { timeout: 2000 });
         return true;
@@ -219,10 +256,12 @@ async function pressEnterKey() {
         return true;
       }
     } else if (process.platform === 'win32') {
+      const fastOk = await sendWinKey('ENTER', 2500);
+      if (fastOk) return true;
       await execFileAsync(
         'powershell',
         ['-NoProfile', '-Command', "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')"],
-        { timeout: 2000, windowsHide: true }
+        { timeout: 2500, windowsHide: true }
       );
       return true;
     } else if (process.platform === 'darwin') {
@@ -239,12 +278,14 @@ async function pressEnterKey() {
  * Copy currently selected text for Command Mode.
  */
 async function grabSelectedText() {
-  const prev = clipboard.readText();
+  const prev = await readClipboard();
   try {
-    clipboard.writeText('');
+    await writeClipboard('');
     if (process.platform === 'linux') {
       if (process.env.WAYLAND_DISPLAY && await hasCmd('wtype')) {
         await execFileAsync('wtype', ['-M', 'ctrl', '-k', 'c', '-m', 'ctrl'], { timeout: 2000 });
+      } else if (process.env.WAYLAND_DISPLAY && process.env.HYPRLAND_INSTANCE_SIGNATURE && await hasCmd('hyprctl')) {
+        await execFileAsync('hyprctl', ['eval', 'hl.dispatch(hl.dsp.send_shortcut({ mods = "CTRL", key = "c", window = "activewindow" }))'], { timeout: 2000 });
       } else if (await hasCmd('xdotool')) {
         await execFileAsync('xdotool', ['key', '--clearmodifiers', 'ctrl+c'], { timeout: 2000 });
       } else {
@@ -263,14 +304,14 @@ async function grabSelectedText() {
       await execFileAsync('osascript', ['-e', 'tell application "System Events" to keystroke "c" using command down'], { timeout: 2000 });
     }
     await new Promise(r => setTimeout(r, 110));
-    const next = clipboard.readText();
+    const next = await readClipboard();
     return (next || '').trim().slice(0, 400);
   } catch {
     return '';
   } finally {
     if (prev) {
       setTimeout(() => {
-        try { clipboard.writeText(prev); } catch {}
+        writeClipboard(prev).catch(() => {});
       }, 60);
     }
   }
@@ -278,8 +319,9 @@ async function grabSelectedText() {
 
 async function getCapabilities() {
   if (process.platform === 'linux') {
-    const [wtype, ydotool, xdotool, wlCopy] = await Promise.all([
+    const [wtype, hyprctl, ydotool, xdotool, wlCopy] = await Promise.all([
       hasCmd('wtype'),
+      process.env.HYPRLAND_INSTANCE_SIGNATURE ? hasCmd('hyprctl') : Promise.resolve(false),
       hasCmd('ydotool'),
       hasCmd('xdotool'),
       hasCmd('wl-copy')
@@ -288,10 +330,11 @@ async function getCapabilities() {
       platform: 'linux',
       isWayland: Boolean(process.env.WAYLAND_DISPLAY),
       wtype,
+      hyprctl,
       ydotool,
       xdotool,
       wlCopy,
-      canAutoPaste: wtype || ydotool || xdotool
+      canAutoPaste: wtype || hyprctl || ydotool || xdotool
     };
   }
   return {
@@ -331,21 +374,26 @@ async function getActiveAppContext() {
         }
       }
     } else if (process.platform === 'win32') {
-      const ps = [
-        '$sig = \'[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);\';',
-        '$t = Add-Type -MemberDefinition $sig -Name W -Namespace V -PassThru;',
-        '$h = $t::GetForegroundWindow(); $p = 0; $null = $t::GetWindowThreadProcessId($h, [ref]$p);',
-        '$proc = Get-Process -Id $p -ErrorAction SilentlyContinue;',
-        'if ($proc) { "$($proc.ProcessName)|$($proc.MainWindowTitle)" }'
-      ].join(' ');
-      const { stdout } = await execFileAsync('powershell', ['-NoProfile', '-Command', ps], { timeout: 450, windowsHide: true });
-      const [appName = '', title = ''] = (stdout || '').trim().split('|');
-      return { appName: appName.trim(), title: title.trim() };
+      const res = await sendWinKey('CTX', 1200);
+      if (typeof res === 'string' && res.includes('|')) {
+        const [appName = '', ...rest] = res.split('|');
+        return { appName: appName.trim(), title: rest.join('|').trim() };
+      }
     } else if (process.platform === 'darwin') {
-      const script = 'tell application "System Events" to get {name, title of front window} of (first application process whose frontmost is true)';
-      const { stdout } = await execFileAsync('osascript', ['-e', script], { timeout: 350 });
-      const [appName = '', title = ''] = (stdout || '').trim().split(',').map((s) => s.trim());
-      return { appName, title };
+      const script = [
+        'tell application "System Events"',
+        '  set p to first application process whose frontmost is true',
+        '  set appN to name of p',
+        '  set winT to ""',
+        '  try',
+        '    set winT to title of front window of p',
+        '  end try',
+        '  return appN & "|||" & winT',
+        'end tell'
+      ].join('\n');
+      const { stdout } = await execFileAsync('osascript', ['-e', script], { timeout: 450 });
+      const [appName = '', title = ''] = (stdout || '').trim().split('|||');
+      return { appName: appName.trim(), title: title.trim() };
     }
   } catch {
     // Best-effort context detection
@@ -370,19 +418,39 @@ function inferToneFromApp({ appName = '', title = '' } = {}) {
 
 const activeHyprBinds = [];
 
+const HYPR_KEY_MAP = {
+  commandorcontrol: 'CTRL',
+  ctrl: 'CTRL',
+  control: 'CTRL',
+  shift: 'SHIFT',
+  alt: 'ALT',
+  super: 'SUPER',
+  meta: 'SUPER',
+  space: 'space',
+  enter: 'Return',
+  return: 'Return',
+  backspace: 'BackSpace',
+  delete: 'Delete',
+  tab: 'Tab',
+  up: 'Up',
+  down: 'Down',
+  left: 'Left',
+  right: 'Right',
+  plus: 'plus'
+};
+
 function acceleratorToHyprKey(acc) {
   if (!acc || acc === 'Escape') return null;
   const parts = acc.split('+').map((p) => p.trim()).filter(Boolean);
   if (!parts.length) return null;
   const out = parts.map((p) => {
     const low = p.toLowerCase();
-    if (low === 'commandorcontrol' || low === 'ctrl' || low === 'control') return 'CTRL';
-    if (low === 'shift') return 'SHIFT';
-    if (low === 'alt') return 'ALT';
-    if (low === 'super' || low === 'meta') return 'SUPER';
-    if (low === 'space') return 'space';
-    return p.length === 1 ? p.toUpperCase() : p;
+    if (HYPR_KEY_MAP[low]) return HYPR_KEY_MAP[low];
+    const clean = p.replace(/[^A-Za-z0-9_]/g, '');
+    if (!clean) return null;
+    return clean.length === 1 ? clean.toUpperCase() : clean;
   });
+  if (out.some((k) => !k)) return null;
   return out.join('+');
 }
 
@@ -394,39 +462,71 @@ async function unregisterHyprBinds() {
   }
 }
 
-async function registerHyprBinds(bindings) {
-  if (process.platform !== 'linux' || !process.env.WAYLAND_DISPLAY || !process.env.HYPRLAND_INSTANCE_SIGNATURE) return false;
-  if (!(await hasCmd('hyprctl')) || !(await hasCmd('curl'))) return false;
-  try {
-    // Probe Lua hl.dsp.exec_cmd support before registering any live keybinds
-    await execFileAsync('hyprctl', ['eval', 'assert(hl and hl.bind and hl.dsp and hl.dsp.exec_cmd)'], { timeout: 1000 });
-  } catch {
-    return false;
-  }
-  await unregisterHyprBinds();
-  for (const { acc, url, holdToTalk, releaseUrl } of bindings) {
-    const hk = acceleratorToHyprKey(acc);
-    if (!hk) continue;
+function unregisterHyprBindsSync() {
+  if (process.platform !== 'linux' || !activeHyprBinds.length) return;
+  while (activeHyprBinds.length) {
+    const k = activeHyprBinds.pop();
     try {
-      await execFileAsync(
-        'hyprctl',
-        ['eval', `hl.bind('${hk}', hl.dsp.exec_cmd('curl -s "${url}" >/dev/null'))`],
-        { timeout: 1500 }
-      );
-      activeHyprBinds.push(hk);
-      if (holdToTalk && releaseUrl) {
-        // Register release bind (bindr) on Hyprland for Hold-to-Talk
-        await execFileAsync(
-          'hyprctl',
-          ['eval', `if hl.bindr then hl.bindr('${hk}', hl.dsp.exec_cmd('curl -s "${releaseUrl}" >/dev/null')) end`],
-          { timeout: 1500 }
-        ).catch(() => {});
-      }
-    } catch {
-      // Ignore individual bind failure
-    }
+      execFileSync('hyprctl', ['eval', `hl.unbind('${k}')`], { timeout: 800, stdio: 'ignore' });
+    } catch {}
   }
-  return activeHyprBinds.length > 0;
+}
+
+let hyprBindQueue = Promise.resolve(false);
+
+function registerHyprBinds(bindings) {
+  const run = async () => {
+    if (process.platform !== 'linux' || !process.env.WAYLAND_DISPLAY || !process.env.HYPRLAND_INSTANCE_SIGNATURE) return false;
+    if (!(await hasCmd('hyprctl')) || !(await hasCmd('curl'))) return false;
+    try {
+      // Probe Lua hl.dsp.exec_cmd support before registering any live keybinds
+      await execFileAsync('hyprctl', ['eval', 'assert(hl and hl.bind and hl.dsp and hl.dsp.exec_cmd)'], { timeout: 1000 });
+    } catch {
+      return false;
+    }
+    await unregisterHyprBinds();
+    for (const { acc, url, holdToTalk, releaseUrl } of bindings) {
+      const hk = acceleratorToHyprKey(acc);
+      if (!hk) continue;
+      if (!/^http:\/\/127\.0\.0\.1:\d+\/[a-z-]+$/.test(url || '')) continue;
+      if (releaseUrl && !/^http:\/\/127\.0\.0\.1:\d+\/[a-z-]+$/.test(releaseUrl)) continue;
+      try {
+        // Clear any stale bind for this key left behind by an ungraceful exit
+        await execFileAsync('hyprctl', ['eval', `hl.unbind('${hk}')`], { timeout: 1000 }).catch(() => {});
+        if (holdToTalk && releaseUrl) {
+          // Hyprland Lua hl.bind supports { release = true } with a `held` guard (same pattern as Omarchy bind_hold)
+          const lua = [
+            'do',
+            '  local held = false',
+            `  hl.bind('${hk}', function()`,
+            '    held = true',
+            `    hl.exec_cmd('curl -s "${url}" >/dev/null')`,
+            '  end)',
+            `  hl.bind('${hk}', function()`,
+            '    if held then',
+            '      held = false',
+            `      hl.exec_cmd('curl -s "${releaseUrl}" >/dev/null')`,
+            '    end',
+            '  end, { release = true, transparent = true, ignore_mods = true, non_consuming = true })',
+            'end'
+          ].join('\n');
+          await execFileAsync('hyprctl', ['eval', lua], { timeout: 1500 });
+        } else {
+          await execFileAsync(
+            'hyprctl',
+            ['eval', `hl.bind('${hk}', hl.dsp.exec_cmd('curl -s "${url}" >/dev/null'))`],
+            { timeout: 1500 }
+          );
+        }
+        activeHyprBinds.push(hk);
+      } catch {
+        // Ignore individual bind failure
+      }
+    }
+    return activeHyprBinds.length > 0;
+  };
+  hyprBindQueue = hyprBindQueue.then(run, run);
+  return hyprBindQueue;
 }
 
 async function getPrimarySelection() {
@@ -475,5 +575,6 @@ module.exports = {
   inferToneFromApp,
   acceleratorToHyprKey,
   registerHyprBinds,
-  unregisterHyprBinds
+  unregisterHyprBinds,
+  unregisterHyprBindsSync
 };

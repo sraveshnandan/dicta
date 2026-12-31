@@ -250,6 +250,22 @@ async function translateAudioToEnglish({ wavBuffer, filename, mimeType, apiKey, 
   return res.body.trim();
 }
 
+function deterministicClean(text) {
+  let out = String(text || '').trim();
+  if (!out) return '';
+  // Strip common spoken fillers at word boundaries (and optional leading comma)
+  out = out.replace(/,?\s*\b(?:um+|uh+|er+|ah+|hmm+)\b[,\s]*/gi, ' ');
+  out = out.replace(/,?\s*\b(?:you know|i mean)\b[,\s]*/gi, ' ');
+  // Normalize whitespace and punctuation spacing
+  out = out.replace(/\s+/g, ' ').replace(/\s+([,.;!?])/g, '$1').replace(/,+\s*([.!?]|$)/g, '$1').trim();
+  if (!out) return '';
+  // Capitalize first letter and sentence starts
+  out = out.charAt(0).toUpperCase() + out.slice(1);
+  out = out.replace(/([.!?]\s+)([a-z])/g, (_, sep, ch) => `${sep}${ch.toUpperCase()}`);
+  if (!/[.!?]$/.test(out)) out += '.';
+  return out;
+}
+
 function buildCleanupSystemPrompt({
   mode,
   customPrompt,
@@ -259,11 +275,20 @@ function buildCleanupSystemPrompt({
   surroundingText,
   pinnedLangs,
   codeSwitchPreserve = true,
-  styleMemory
+  styleMemory,
+  cleanupIntensity = 'balanced'
 }) {
   const basePrompt = mode === 'custom'
     ? (customPrompt && customPrompt.trim()) || MODE_PROMPTS.clean
     : (MODE_PROMPTS[mode] || MODE_PROMPTS.clean);
+  let intensityNote = '';
+  if (cleanupIntensity === 'light') {
+    intensityNote = '\nCleanup intensity: LIGHT. Remove spoken filler words (um, uh) and fix capitalization/punctuation only. Keep the speaker\'s exact words, phrasing, and tone unchanged.';
+  } else if (cleanupIntensity === 'rewrite') {
+    intensityNote = '\nCleanup intensity: REWRITE. Polish clarity, grammar, structure, and flow to match the active app tone while preserving all meaning.';
+  } else {
+    intensityNote = '\nCleanup intensity: BALANCED. Remove fillers, fix self-corrections/backtracks, and clean punctuation while preserving the speaker\'s natural voice.';
+  }
   const dictNote = dictTerms && dictTerms.length
     ? `\nPrefer these exact spellings when relevant: ${dictTerms.join(', ')}.`
     : '';
@@ -285,7 +310,7 @@ function buildCleanupSystemPrompt({
   const tokenNote = /\[\[(NP|NL)\]\]/.test(text || '')
     ? '\nPreserve [[NP]] and [[NL]] markers verbatim.'
     : '';
-  return `${basePrompt}${dictNote}${appNote}${screenNote}${langNote}${styleNote}${tokenNote}`;
+  return `${basePrompt}${intensityNote}${dictNote}${appNote}${screenNote}${langNote}${styleNote}${tokenNote}`;
 }
 
 /**
@@ -303,7 +328,8 @@ async function runCleanupLLM({
   surroundingText,
   pinnedLangs,
   codeSwitchPreserve,
-  styleMemory
+  styleMemory,
+  cleanupIntensity
 }) {
   if (!apiKey) {
     throw new Error('Missing Groq API key. Add it in Settings.');
@@ -329,7 +355,8 @@ async function runCleanupLLM({
       surroundingText,
       pinnedLangs,
       codeSwitchPreserve,
-      styleMemory
+      styleMemory,
+      cleanupIntensity
     });
     userContent = text;
   }
@@ -539,6 +566,7 @@ module.exports = {
   splitWavIntoChunks,
   runCleanupLLM,
   buildCleanupSystemPrompt,
+  deterministicClean,
   isVoiceEditInstruction,
   summarizeNote,
   verifyApiKey,
