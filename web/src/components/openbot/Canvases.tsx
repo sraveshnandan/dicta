@@ -75,9 +75,11 @@ export function LandingBeamCanvas() {
       canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true });
 
     let raf = 0;
+    let inView = true;
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const maxDpr = window.innerWidth < 768 ? 1.5 : 2;
+      const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));
       if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
@@ -173,6 +175,7 @@ export function LandingBeamCanvas() {
 
         const start = performance.now();
         const render = () => {
+          raf = 0;
           const t = reduced ? 0 : (performance.now() - start) / 1000;
           const scrollNorm = Math.min(1, (window.scrollY || 0) / 900);
           gl.clearColor(0, 0, 0, 0);
@@ -181,12 +184,25 @@ export function LandingBeamCanvas() {
           gl.uniform1f(uScroll, scrollNorm);
           gl.uniform2f(uRes, canvas.width, canvas.height);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-          if (!reduced) raf = requestAnimationFrame(render);
+          if (!reduced && inView && !document.hidden) raf = requestAnimationFrame(render);
         };
+        const io = new IntersectionObserver(
+          ([entry]) => {
+            inView = entry?.isIntersecting ?? false;
+            if (inView && !raf && !document.hidden) raf = requestAnimationFrame(render);
+            else if (!inView && raf) {
+              cancelAnimationFrame(raf);
+              raf = 0;
+            }
+          },
+          { rootMargin: '120px 0px' }
+        );
+        io.observe(canvas);
         render();
 
         return () => {
           cancelAnimationFrame(raf);
+          io.disconnect();
           window.removeEventListener('resize', resize);
         };
       }
@@ -236,9 +252,11 @@ export function PricingGlassCanvas() {
       canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true });
 
     let raf = 0;
+    let inView = false;
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const maxDpr = window.innerWidth < 768 ? 1.5 : 2;
+      const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
       canvas.width = Math.max(1, Math.floor((rect.width || 600) * dpr));
       canvas.height = Math.max(1, Math.floor((rect.height || 280) * dpr));
       if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
@@ -294,16 +312,29 @@ export function PricingGlassCanvas() {
         const uTime = gl.getUniformLocation(prog, 'uTime');
         const start = performance.now();
         const render = () => {
+          raf = 0;
           const t = reduced ? 0 : (performance.now() - start) / 1000;
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT);
           gl.uniform1f(uTime, t);
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-          if (!reduced) raf = requestAnimationFrame(render);
+          if (!reduced && inView && !document.hidden) raf = requestAnimationFrame(render);
         };
-        render();
+        const io = new IntersectionObserver(
+          ([entry]) => {
+            inView = entry?.isIntersecting ?? false;
+            if (inView && !raf && !document.hidden) raf = requestAnimationFrame(render);
+            else if (!inView && raf) {
+              cancelAnimationFrame(raf);
+              raf = 0;
+            }
+          },
+          { rootMargin: '120px 0px' }
+        );
+        io.observe(canvas);
         return () => {
           cancelAnimationFrame(raf);
+          io.disconnect();
           window.removeEventListener('resize', resize);
         };
       }

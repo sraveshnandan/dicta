@@ -16,6 +16,7 @@ export default function PixelGlowGrid({ variant = 'hero' }: PixelGlowGridProps) 
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let rafId = 0;
+    let inView = true;
     let width = 0;
     let height = 0;
     const cellSize = 26;
@@ -25,7 +26,8 @@ export default function PixelGlowGrid({ variant = 'hero' }: PixelGlowGridProps) 
       const rect = canvas.parentElement?.getBoundingClientRect();
       width = Math.max(300, Math.floor(rect?.width || window.innerWidth));
       height = Math.max(240, Math.floor(rect?.height || 520));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const maxDpr = window.innerWidth < 768 ? 1.5 : 2;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       canvas.width = width * dpr;
       canvas.height = height * dpr;
       canvas.style.width = `${width}px`;
@@ -136,15 +138,41 @@ export default function PixelGlowGrid({ variant = 'hero' }: PixelGlowGridProps) 
         }
       }
 
-      if (!reducedMotion) {
+      if (!reducedMotion && inView && !document.hidden) {
+        rafId = requestAnimationFrame(render);
+      } else {
+        rafId = 0;
+      }
+    };
+
+    const scheduleRender = () => {
+      if (!rafId && inView && !document.hidden) {
         rafId = requestAnimationFrame(render);
       }
     };
 
-    rafId = requestAnimationFrame(render);
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry?.isIntersecting ?? false;
+        if (inView) scheduleRender();
+        else if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      },
+      { rootMargin: '120px 0px' }
+    );
+    io.observe(canvas);
+    const onVis = () => {
+      if (!document.hidden && inView) scheduleRender();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    scheduleRender();
 
     return () => {
       cancelAnimationFrame(rafId);
+      io.disconnect();
+      document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointerMove);
     };

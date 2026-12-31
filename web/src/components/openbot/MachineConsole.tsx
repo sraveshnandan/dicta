@@ -482,7 +482,13 @@ export function OpenBotMachineConsole() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    painterRef.current = createMachinePainter(canvas, stateRef.current, hoverMapRef.current);
+
+    const ensurePainter = () => {
+      if (!painterRef.current) {
+        painterRef.current = createMachinePainter(canvas, stateRef.current, hoverMapRef.current);
+      }
+      return painterRef.current;
+    };
 
     const mql = window.matchMedia('(prefers-reduced-motion: reduce)');
     let loopRaf = 0;
@@ -491,7 +497,8 @@ export function OpenBotMachineConsole() {
     const scheduleLoop = () => {
       cancelAnimationFrame(loopRaf);
       lastTimestamp = 0;
-      if (inViewRef.current && !document.hidden && painterRef.current) {
+      if (inViewRef.current && !document.hidden) {
+        ensurePainter();
         loopRaf = requestAnimationFrame(tick);
       }
     };
@@ -551,7 +558,8 @@ export function OpenBotMachineConsole() {
         layoutRef.current = nextLayout;
         setLayout(nextLayout);
       }
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const maxDpr = window.innerWidth < 768 ? 1.5 : 2;
+      const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
       const cw = Math.min(nextLayout.width, Math.round(w * dpr));
       canvas.width = cw;
       canvas.height = Math.round((cw * nextLayout.height) / nextLayout.width);
@@ -562,10 +570,13 @@ export function OpenBotMachineConsole() {
     ro.observe(canvas);
     resize();
 
-    const io = new IntersectionObserver(([entry]) => {
-      inViewRef.current = entry?.isIntersecting ?? false;
-      scheduleLoop();
-    });
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inViewRef.current = entry?.isIntersecting ?? false;
+        scheduleLoop();
+      },
+      { rootMargin: '400px 0px' }
+    );
     io.observe(canvas);
 
     const onVis = () => scheduleLoop();

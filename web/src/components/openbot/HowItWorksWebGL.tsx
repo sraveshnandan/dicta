@@ -489,12 +489,22 @@ export function OpenBotHowItWorksSection() {
     const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let rafId = 0;
     let stepSmooth = 0;
+    let inView = true;
+    let cssW = 320;
+    let cssH = 430;
     const start = performance.now();
 
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const cssW = Math.max(320, canvas.clientWidth);
-      const cssH = Math.max(430, canvas.clientHeight);
+    const resize = (force = false) => {
+      const nextW = Math.max(320, canvas.clientWidth);
+      const nextH = Math.max(430, canvas.clientHeight);
+      // Ignore small mobile URL-bar height jitter when width is unchanged
+      if (!force && window.innerWidth < 768 && nextW === cssW && Math.abs(nextH - cssH) < 120) {
+        return;
+      }
+      cssW = nextW;
+      cssH = nextH;
+      const maxDpr = window.innerWidth < 768 ? 1.5 : 2;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       const w = Math.floor(cssW * dpr);
       const h = Math.floor(cssH * dpr);
       if (canvas.width !== w || canvas.height !== h) {
@@ -502,11 +512,10 @@ export function OpenBotHowItWorksSection() {
         canvas.height = h;
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      return { cssW, cssH };
     };
 
     const render = (now: number) => {
-      const { cssW, cssH } = resize();
+      rafId = 0;
       stepSmooth += (activeStepRef.current - stepSmooth) * 0.1;
       pointerRef.current.x += (pointerRef.current.tx - pointerRef.current.x) * 0.08;
       pointerRef.current.y += (pointerRef.current.ty - pointerRef.current.y) * 0.08;
@@ -514,16 +523,43 @@ export function OpenBotHowItWorksSection() {
       const elapsed = reducedMotion ? 0 : (now - start) * 0.001;
       drawHardwareArchitecture(ctx, cssW, cssH, elapsed, stepSmooth, pointerRef.current.x, pointerRef.current.y);
 
-      if (!reducedMotion) {
+      if (!reducedMotion && inView && !document.hidden) {
         rafId = requestAnimationFrame(render);
       }
     };
 
-    rafId = requestAnimationFrame(render);
-    window.addEventListener('resize', resize);
+    const scheduleRender = () => {
+      if (!rafId && inView && !document.hidden) {
+        rafId = requestAnimationFrame(render);
+      }
+    };
+
+    resize(true);
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry?.isIntersecting ?? false;
+        if (inView) scheduleRender();
+        else if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      },
+      { rootMargin: '120px 0px' }
+    );
+    io.observe(canvas);
+
+    const onVis = () => {
+      if (!document.hidden && inView) scheduleRender();
+    };
+    const onResize = () => resize(false);
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('resize', onResize);
+    scheduleRender();
     return () => {
       cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
+      io.disconnect();
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('resize', onResize);
     };
   }, []);
 

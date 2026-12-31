@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence, useScroll, useTransform, useReducedMotion } from 'framer-motion';
 import {
@@ -476,14 +476,15 @@ export function ComparisonSection() {
   const reducedMotion = useReducedMotion();
   useRef<number>(0);
 
-  // Gentle auto-sweep when untouched
+  // Gentle auto-sweep when untouched and visible
   const animRef = useRef<number | null>(null);
   const startRef = useRef<number>(0);
+  const inViewRef = useRef<boolean>(true);
   const startAutoSweep = (el: HTMLDivElement | null) => {
     if (!el || hasInteracted || reducedMotion || animRef.current !== null) return;
     startRef.current = performance.now();
     const tick = (now: number) => {
-      if (hasInteracted) {
+      if (hasInteracted || !inViewRef.current || document.hidden) {
         animRef.current = null;
         return;
       }
@@ -495,6 +496,28 @@ export function ComparisonSection() {
     };
     animRef.current = requestAnimationFrame(tick);
   };
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inViewRef.current = entry?.isIntersecting ?? false;
+        if (inViewRef.current && !hasInteracted && !reducedMotion && animRef.current === null) {
+          startAutoSweep(el);
+        }
+      },
+      { rootMargin: '80px 0px' }
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      if (animRef.current !== null) {
+        cancelAnimationFrame(animRef.current);
+        animRef.current = null;
+      }
+    };
+  }, [hasInteracted, reducedMotion]);
 
   const updateFromClientX = (clientX: number) => {
     const el = stageRef.current;

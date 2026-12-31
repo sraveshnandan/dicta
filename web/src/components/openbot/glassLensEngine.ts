@@ -705,7 +705,8 @@ function createWebGLLens(
     const r = container.getBoundingClientRect();
     const w = Math.max(1, r.width);
     const h = Math.max(1, r.height);
-    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR, Math.sqrt(MAX_TEX_PIXELS / (w * h)));
+    const maxDpr = window.innerWidth < 768 ? Math.min(MAX_DPR, 1.5) : MAX_DPR;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr, Math.sqrt(MAX_TEX_PIXELS / (w * h)));
     const cw = Math.max(1, Math.round(w * dpr));
     const ch = Math.max(1, Math.round(h * dpr));
     if (canvas.width !== cw || canvas.height !== ch) {
