@@ -648,7 +648,7 @@ export function OpenBotDownloadSection() {
     <>
       <section id="download" className="landing-section">
         <ScrollRevealSkel>
-          <div className="ob-eyebrow">DOWNLOAD DICTA v1.4.0</div>
+          <div className="ob-eyebrow">DOWNLOAD DICTA v1.4.1</div>
           <h2 className="ob-h2">Download Dicta</h2>
           <p className="ob-lead">
             Choose your platform. Run Groq Whisper or local whisper.cpp from one lightweight desktop app.
@@ -698,7 +698,7 @@ export function OpenBotDownloadSection() {
               Download Dicta
             </a>
             <Link href="/changelog" className="ob-pill-dark">
-              Changelog v1.4.0
+              Changelog v1.4.1
             </Link>
           </div>
         </div>

@@ -33,7 +33,7 @@ export default function Footer() {
             <div className="ob-footer-badges">
               <span className="ob-footer-status">
                 <span className="ob-footer-dot" />
-                v1.4.0 · MIT Open Source
+                v1.4.1 · MIT Open Source
               </span>
               <button
                 type="button"
@@ -100,7 +100,7 @@ export default function Footer() {
             <span aria-hidden="true">·</span>
             <Link href="/docs">Docs</Link>
             <span aria-hidden="true">·</span>
-            <Link href="/changelog">v1.4.0</Link>
+            <Link href="/changelog">v1.4.1</Link>
           </div>
         </div>
       </div>

@@ -14,7 +14,23 @@ export default function ChangelogPage() {
 
         <div className="doc-card" style={{ marginTop: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-            <span className="hero-pill-badge">v1.4.0 - LATEST</span>
+            <span className="hero-pill-badge">v1.4.1 - LATEST</span>
+            <span className="eyebrow">2026-12-31</span>
+          </div>
+          <h3>AudioWorklet 16kHz PCM Capture, Cleanup Intensity &amp; Cross-Platform Hold-to-Talk</h3>
+          <p style={{ marginBottom: '12px' }}>
+            CSP-safe 16kHz WAV capture, configurable AI polish intensity, offline deterministic cleanup, and rock-solid Hold-to-Talk &amp; auto-paste across Linux, Windows, and macOS.
+          </p>
+          <ul>
+            <li><strong>AudioWorklet 16kHz PCM Capture &amp; Cleanup Intensity:</strong> Replaced deprecated <code>ScriptProcessorNode</code> with a CSP-safe <code>AudioWorklet</code> 16kHz WAV encoder (fixing the RIFF <code>fmt </code> header), added <strong>Light / Balanced / Rewrite</strong> cleanup intensity controls, deterministic offline cleanup, and disk-persisted failed audio recovery.</li>
+            <li><strong>Cross-Platform Hold-to-Talk &amp; Auto-Paste Reliability:</strong> Fixed Hyprland Lua press/release keybinds (<code>hl.bind</code> + <code>release = true</code>) and native <code>hl.dsp.send_shortcut</code> paste, warm Windows PowerShell worker synchronization (<code>READY</code> / <code>ENTER</code> / <code>CTX</code>), comma-safe macOS active window detection, and <code>450ms</code> clipboard-restore safety.</li>
+            <li><strong>Notes Markdown Export &amp; Project Term Importer:</strong> Export notes directly as <code>.md</code> and scan local repositories to populate technical Dictionary terms in one click.</li>
+          </ul>
+        </div>
+
+        <div className="doc-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+            <span className="hero-pill-badge">v1.4.0</span>
             <span className="eyebrow">2026-12-27</span>
           </div>
           <h3>Dicta MCP Server &amp; CLI, Direct 16kHz PCM Capture &amp; Dynamic Snippets</h3>
@@ -23,9 +39,8 @@ export default function ChangelogPage() {
           </p>
           <ul>
             <li><strong>Dicta MCP Server &amp; CLI (<code>dicta mcp</code>):</strong> Zero-dependency stdio MCP server and CLI exposing <code>dicta_get_recent_dictations</code>, <code>dicta_list_notes</code>, <code>dicta_search_history</code>, and <code>dicta_get_style_profile</code> to Claude Code, Cursor, and T3 Code, with 1-click config copy in Settings.</li>
-            <li><strong>AudioWorklet 16kHz PCM Capture &amp; Cleanup Intensity:</strong> Replaced deprecated <code>ScriptProcessorNode</code> with a CSP-safe <code>AudioWorklet</code> 16kHz WAV encoder, added <strong>Light / Balanced / Rewrite</strong> cleanup intensity controls, deterministic offline cleanup, and disk-persisted failed audio recovery.</li>
-            <li><strong>Cross-Platform Hold-to-Talk &amp; Auto-Paste Reliability:</strong> Fixed Hyprland Lua press/release keybinds (<code>hl.bind</code> + <code>release = true</code>) and native <code>hl.dsp.send_shortcut</code> paste, warm Windows PowerShell worker synchronization (<code>READY</code> / <code>ENTER</code> / <code>CTX</code>), comma-safe macOS active window detection, and <code>450ms</code> clipboard-restore safety.</li>
-            <li><strong>Notes Markdown Export, Project Term Importer &amp; Dynamic Snippets:</strong> Export notes as <code>.md</code>, scan repo terms into Dictionary, and expand <code>{`{{date}}`}</code>, <code>{`{{time}}`}</code>, <code>{`{{datetime}}`}</code>, <code>{`{{app}}`}</code>, and <code>{`{{clipboard}}`}</code> automatically.</li>
+            <li><strong>Direct 16kHz Mono PCM Ring Buffer:</strong> Encodes 16kHz WAV synchronously on stop without waiting for MediaRecorder container finalization, cutting stop-to-paste latency while keeping 100% of AI Polish.</li>
+            <li><strong>Dynamic Snippet Variables:</strong> Snippets now expand <code>{`{{date}}`}</code>, <code>{`{{time}}`}</code>, <code>{`{{datetime}}`}</code>, <code>{`{{app}}`}</code>, and <code>{`{{clipboard}}`}</code> automatically.</li>
             <li><strong>Interactive Landing Page &amp; Fumadocs Portal:</strong> Redesigned homepage featuring a tactile hardware pipeline (<code>#how-it-works</code>), 2D canvas dictation machine console, dot-matrix telemetry showcase, WebGL2 refractive <code>$0</code> lens, Before/After divider wipe, sticky workflow cards, Markdown legal pages (<code>/privacy</code>, <code>/terms</code>), and a full Fumadocs <code>/docs</code> portal with interactive architecture diagrams.</li>
           </ul>
         </div>
