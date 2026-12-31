@@ -240,7 +240,8 @@ function encodeWav16k(chunks, inputSampleRate) {
   writeStr(0, 'RIFF');
   view.setUint32(4, 36 + pcm.length * 2, true);
   writeStr(8, 'WAVE');
-  view.setUint32(12, 16, true);
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
   view.setUint16(20, 1, true);
   view.setUint16(22, 1, true);
   view.setUint32(24, targetRate, true);
@@ -360,9 +361,26 @@ async function getMicStream() {
       return warmStream;
     }
   }
-  const stream = await navigator.mediaDevices.getUserMedia(constraints);
-  if (state?.cfg?.warmMic) warmStream = stream;
-  return stream;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+    if (state?.cfg?.warmMic) warmStream = stream;
+    return stream;
+  } catch (err) {
+    if (micId && micId !== 'default' && (err.name === 'OverconstrainedError' || err.name === 'NotFoundError')) {
+      log(`Saved mic unavailable (${err.name}); falling back to default microphone.`);
+      const fallback = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true
+        }
+      });
+      if (state?.cfg?.warmMic) warmStream = fallback;
+      return fallback;
+    }
+    throw err;
+  }
 }
 
 async function syncWarmMic() {
@@ -468,20 +486,35 @@ async function startRecording(forNote = false, withSystemAudio = false) {
     pcmChunks = [];
     pcmSampleRate = audioCtx.sampleRate || 48000;
     try {
-      pcmProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+      if (audioCtx.audioWorklet) {
+        await audioCtx.audioWorklet.addModule('pcm-worklet.js');
+        pcmProcessor = new AudioWorkletNode(audioCtx, 'dicta-pcm-processor');
+        pcmProcessor.port.onmessage = (ev) => {
+          if (!recording) return;
+          if (ev.data && ev.data.length) pcmChunks.push(ev.data);
+        };
+      } else {
+        pcmProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+        pcmProcessor.onaudioprocess = (ev) => {
+          if (!recording) return;
+          const ch = ev.inputBuffer.getChannelData(0);
+          if (ch && ch.length) pcmChunks.push(new Float32Array(ch));
+        };
+      }
       pcmMuteGain = audioCtx.createGain();
       pcmMuteGain.gain.value = 0;
-      pcmProcessor.onaudioprocess = (ev) => {
-        if (!recording) return;
-        const ch = ev.inputBuffer.getChannelData(0);
-        if (ch && ch.length) pcmChunks.push(new Float32Array(ch));
-      };
       analyser.connect(pcmProcessor);
       pcmProcessor.connect(pcmMuteGain);
       pcmMuteGain.connect(audioCtx.destination);
     } catch {
       pcmProcessor = null;
       pcmMuteGain = null;
+    }
+
+    if (cancelPendingStart) {
+      await cleanupAudio();
+      resetMicUI('Cancelled');
+      return;
     }
 
     const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
@@ -607,6 +640,7 @@ async function cleanupAudio() {
   }
   if (pcmProcessor) {
     try { pcmProcessor.disconnect(); } catch {}
+    if (pcmProcessor.port) pcmProcessor.port.onmessage = null;
     pcmProcessor.onaudioprocess = null;
     pcmProcessor = null;
   }
@@ -615,8 +649,13 @@ async function cleanupAudio() {
     pcmMuteGain = null;
   }
   if (audioCtx) {
-    try { await audioCtx.close(); } catch {}
+    const ctxToClose = audioCtx;
     audioCtx = null;
+    // Do not block stopRecording if PipeWire/PulseAudio takes time closing AudioContext
+    Promise.race([
+      ctxToClose.close().catch(() => {}),
+      new Promise((r) => setTimeout(r, 250))
+    ]).catch(() => {});
   }
   if (mediaStream) {
     if (state?.cfg?.warmMic && mediaStream === warmStream) {
@@ -629,9 +668,14 @@ async function cleanupAudio() {
 }
 
 async function stopRecording() {
-  if (!recording) return;
+  if (!recording) {
+    console.log('[dicta] stopRecording ignored (not recording)');
+    return;
+  }
   recording = false;
   const durationSec = (performance.now() - recStartTime) / 1000;
+  console.log(`[dicta] stopRecording: duration=${durationSec.toFixed(2)}s, pcmChunks=${pcmChunks.length}, blobs=${recordedBlobs.length}`);
+  try {
 
   const capturedPcm = pcmChunks;
   const capturedRate = pcmSampleRate;
@@ -647,10 +691,15 @@ async function stopRecording() {
     }
   } else if (mediaRecorder && mediaRecorder.state !== 'inactive') {
     blob = await new Promise((resolve) => {
-      mediaRecorder.onstop = () => {
-        resolve(new Blob(recordedBlobs, { type: mediaRecorder.mimeType || 'audio/webm' }));
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        resolve(new Blob(recordedBlobs, { type: mediaRecorder?.mimeType || 'audio/webm' }));
       };
-      mediaRecorder.stop();
+      mediaRecorder.onstop = done;
+      setTimeout(done, 600);
+      try { mediaRecorder.stop(); } catch { done(); }
     });
   }
   mediaRecorder = null;
@@ -665,12 +714,13 @@ async function stopRecording() {
 
   if (fastWav && durationSec >= 0.35) {
     const wavBytes = new Uint8Array(fastWav);
-    log(`Uploading 16kHz PCM WAV: duration=${durationSec.toFixed(2)}s, wavBytes=${wavBytes.byteLength}`);
+    console.log(`[dicta] Uploading 16kHz PCM WAV: duration=${durationSec.toFixed(2)}s, wavBytes=${wavBytes.byteLength}`);
     await processCapturedAudio({ wavBytes, filename: 'audio.wav', mimeType: 'audio/wav', durationSec });
     return;
   }
 
   if (durationSec < 0.35 || !blob || blob.size < 1000) {
+    console.log(`[dicta] Too short/empty: duration=${durationSec.toFixed(2)}s, fastWav=${Boolean(fastWav)}, blobSize=${blob ? blob.size : 0}`);
     $('talkLbl').textContent = 'Dictate';
     $('stateLbl').textContent = 'Too short. Hold or speak longer';
     window.voxa.setPillState({ visible: false });
@@ -678,8 +728,13 @@ async function stopRecording() {
   }
 
   const wavBytes = new Uint8Array(await blob.arrayBuffer());
-  log(`Uploading audio: duration=${durationSec.toFixed(2)}s, webmBytes=${wavBytes.byteLength}`);
+  console.log(`[dicta] Uploading webm: duration=${durationSec.toFixed(2)}s, webmBytes=${wavBytes.byteLength}`);
   await processCapturedAudio({ wavBytes, filename: 'audio.webm', mimeType: 'audio/webm', durationSec });
+  } catch (err) {
+    console.error('[dicta] stopRecording error:', err);
+    resetMicUI('Error');
+    showBanner(`Stop recording error: ${err.message}`, true);
+  }
 }
 
 function formatPillError(msg = '') {
@@ -711,6 +766,7 @@ async function processCapturedAudio(audioPayload) {
     });
 
     lastFailedAudio = null;
+    window.voxa.clearFailedAudio?.().catch(() => {});
     if (res.empty) {
       $('stateLbl').textContent = 'No speech detected';
       if (res.reason) log(res.reason);
@@ -749,6 +805,7 @@ async function processCapturedAudio(audioPayload) {
     }
   } catch (err) {
     lastFailedAudio = audioPayload;
+    window.voxa.saveFailedAudio?.(audioPayload).catch(() => {});
     const pillMsg = formatPillError(err.message);
     log(`Processing error: ${err.message}`);
     showBanner(`${err.message} (Your ${durationSec.toFixed(1)}s recording is saved - click Retry)`, true, 'Retry Audio', () => {
@@ -766,7 +823,11 @@ async function processCapturedAudio(audioPayload) {
   }
 }
 
+let lastToggleAt = 0;
 function toggleRecording(forNote = false) {
+  const now = performance.now();
+  if (now - lastToggleAt < 220) return;
+  lastToggleAt = now;
   if (starting) {
     cancelPendingStart = true;
     return;
@@ -1236,6 +1297,12 @@ function renderAll() {
   $('showPillChk').checked = cfg.showPill !== false;
   $('notifyChk').checked = cfg.notify !== false;
   if ($('holdToTalkChk')) $('holdToTalkChk').checked = Boolean(cfg.holdToTalk);
+  if ($('cleanupIntensitySelector')) {
+    const curInt = cfg.cleanupIntensity || 'balanced';
+    document.querySelectorAll('#cleanupIntensitySelector .seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.intensity === curInt);
+    });
+  }
   if ($('offlineFallbackChk')) $('offlineFallbackChk').checked = Boolean(cfg.offlineFallback);
   if ($('whisperCliPathInput')) $('whisperCliPathInput').value = cfg.whisperCppPath || 'whisper-cli';
   if ($('whisperModelPathInput')) $('whisperModelPathInput').value = cfg.whisperModelPath || '';
@@ -1384,9 +1451,13 @@ function renderWizard() {
         <h1 style="margin-bottom:8px;">Choose your microphone</h1>
         <p class="subtitle">Select the audio input Dicta should listen to.</p>
         <div class="card" style="margin-top:20px;">
-          <div class="field" style="margin-bottom:0;">
+          <div class="field" style="margin-bottom:12px;">
             <label for="wizMic">Input device</label>
             <select id="wizMic">${$('micSelect').innerHTML}</select>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <button id="wizTestMicBtn" class="btn" type="button">Test Microphone (3s)</button>
+            <span id="wizMicStatus" class="subtitle" style="margin:0;">Click to verify live audio input</span>
           </div>
         </div>
       </div>
@@ -1395,6 +1466,50 @@ function renderWizard() {
     $('wizMic').onchange = async (e) => {
       state = await window.voxa.saveState({ cfg: { micId: e.target.value } });
     };
+    $('wizTestMicBtn')?.addEventListener('click', async () => {
+      const statusEl = $('wizMicStatus');
+      const btn = $('wizTestMicBtn');
+      if (!statusEl || !btn) return;
+      btn.disabled = true;
+      statusEl.textContent = 'Listening for 3s… speak a few words';
+      try {
+        const stream = await getMicStream();
+        const ctx = new AudioContext();
+        const src = ctx.createMediaStreamSource(stream);
+        const an = ctx.createAnalyser();
+        an.fftSize = 256;
+        src.connect(an);
+        const buf = new Uint8Array(an.fftSize);
+        let maxPeak = 0;
+        const tEnd = performance.now() + 2600;
+        await new Promise((resolve) => {
+          const id = setInterval(() => {
+            an.getByteTimeDomainData(buf);
+            for (let i = 0; i < buf.length; i++) {
+              const v = Math.abs((buf[i] - 128) / 128);
+              if (v > maxPeak) maxPeak = v;
+            }
+            if (performance.now() >= tEnd) {
+              clearInterval(id);
+              resolve();
+            }
+          }, 80);
+        });
+        await ctx.close();
+        if (!state?.cfg?.warmMic || stream !== warmStream) {
+          stream.getTracks().forEach((t) => t.stop());
+        } else {
+          stream.getAudioTracks().forEach((t) => (t.enabled = false));
+        }
+        statusEl.textContent = maxPeak > 0.02
+          ? `Mic working! Peak level ${(maxPeak * 100).toFixed(0)}%`
+          : 'Mic connected, but very quiet — check input volume';
+      } catch (err) {
+        statusEl.textContent = `Mic error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
   } else if (wizardStep === 2) {
     const hasLocalReady = Boolean(state.cfg?.offlineFallback && state.cfg?.whisperModelPath);
     body.innerHTML = `
@@ -1618,6 +1733,22 @@ async function init() {
     openWizard();
   }
 
+  window.voxa.loadFailedAudio?.().then((savedAudio) => {
+    if (savedAudio && savedAudio.wavBytes) {
+      lastFailedAudio = savedAudio;
+      showBanner(
+        `Recovered unsent ${Number(savedAudio.durationSec || 0).toFixed(1)}s recording from previous session.`,
+        true,
+        'Retry Audio',
+        () => {
+          if (!lastFailedAudio || processing) return;
+          hideBanner();
+          processCapturedAudio(lastFailedAudio);
+        }
+      );
+    }
+  }).catch(() => {});
+
   if (localStorage.getItem('voxa_sidebar_collapsed') === '1') {
     $('appShell').classList.add('sidebar-collapsed');
   }
@@ -1666,8 +1797,40 @@ async function init() {
   });
   $('bannerClose').addEventListener('click', hideBanner);
 
-  $('talkBtn').addEventListener('click', () => toggleRecording(false));
-  $('noteDictateBtn').addEventListener('click', () => toggleRecording(true));
+  const bindHoldOrToggleButton = (btn, forNote) => {
+    if (!btn) return;
+    let holdActive = false;
+    let suppressNextClick = false;
+
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || !state?.cfg?.holdToTalk) return;
+      if (recording || starting || processing) return;
+      holdActive = true;
+      suppressNextClick = true;
+      try { btn.setPointerCapture(e.pointerId); } catch {}
+      startRecording(forNote);
+    });
+
+    const releaseHold = () => {
+      if (!holdActive) return;
+      holdActive = false;
+      if (recording) stopRecording();
+      else if (starting) cancelPendingStart = true;
+    };
+
+    btn.addEventListener('pointerup', releaseHold);
+    btn.addEventListener('pointercancel', releaseHold);
+    btn.addEventListener('click', () => {
+      if (suppressNextClick) {
+        suppressNextClick = false;
+        return;
+      }
+      toggleRecording(forNote);
+    });
+  };
+
+  bindHoldOrToggleButton($('talkBtn'), false);
+  bindHoldOrToggleButton($('noteDictateBtn'), true);
   if ($('noteMeetingBtn')) {
     $('noteMeetingBtn').addEventListener('click', () => {
       if (recording) stopRecording();
@@ -1695,6 +1858,15 @@ async function init() {
     $('noteBodyInput').value = '';
   });
   $('copyNoteBtn').addEventListener('click', () => window.voxa.writeClipboard($('noteBodyInput').value));
+  $('exportNoteMdBtn')?.addEventListener('click', async () => {
+    const body = $('noteBodyInput').value.trim();
+    if (!body) return;
+    const title = $('noteTitleInput').value.trim() || body.slice(0, 40);
+    const res = await window.voxa.exportNoteMarkdown({ title, body, createdAt: Date.now() });
+    if (res && !res.canceled && res.filePath) {
+      log(`Exported note to ${res.filePath}`);
+    }
+  });
   $('saveNoteBtn').addEventListener('click', async () => {
     const text = $('noteBodyInput').value.trim();
     if (!text) return;
@@ -1872,6 +2044,33 @@ async function init() {
     state = await window.voxa.saveState({ dict: [...state.dict, { from, to }] });
     $('dictFrom').value = '';
     $('dictTo').value = '';
+    renderAll();
+  });
+
+  $('importRepoTermsBtn')?.addEventListener('click', async () => {
+    const res = await window.voxa.scanRepoTerms();
+    if (!res || res.canceled || !Array.isArray(res.terms) || !res.terms.length) return;
+    const existing = new Set((state.dict || []).map((d) => (d.to || '').toLowerCase()));
+    const added = [];
+    for (const term of res.terms) {
+      if (!existing.has(term.toLowerCase())) {
+        existing.add(term.toLowerCase());
+        added.push({ from: term.toLowerCase(), to: term });
+      }
+    }
+    if (added.length) {
+      state = await window.voxa.saveState({ dict: [...(state.dict || []), ...added] });
+      renderAll();
+      log(`Imported ${added.length} project terms from ${res.folder || 'folder'}.`);
+    } else {
+      log('All scanned project terms are already in your Dictionary.');
+    }
+  });
+
+  $('cleanupIntensitySelector')?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.seg-btn');
+    if (!btn || !btn.dataset.intensity) return;
+    state = await window.voxa.saveState({ cfg: { cleanupIntensity: btn.dataset.intensity } });
     renderAll();
   });
 
@@ -2282,9 +2481,11 @@ async function init() {
 
   window.voxa.onToggleRecording(toggleRecording);
   window.voxa.onStartRecording(() => {
+    console.log(`[dicta] onStartRecording: recording=${recording} starting=${starting}`);
     if (!recording && !starting) startRecording(false);
   });
   window.voxa.onStopRecording(() => {
+    console.log(`[dicta] onStopRecording: recording=${recording} starting=${starting}`);
     if (recording) stopRecording();
     else if (starting) cancelPendingStart = true;
   });

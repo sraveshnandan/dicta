@@ -67,7 +67,7 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 
 | Platform | Installer / Package | Notes |
 | :--- | :--- | :--- |
-| **Linux (x64)** | `Dicta-1.4.0.AppImage` · `dicta_1.4.0_amd64.deb` | Wayland (**Hyprland** / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
+| **Linux (x64)** | `Dicta-1.4.0.AppImage` · `dicta_1.4.0_amd64.deb` | Wayland (**Hyprland** `send_shortcut` + `hl.bind` Hold-to-Talk / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
 | **Windows (x64)** | `Dicta.Setup.1.4.0.exe` | Multi-step NSIS installer, custom install directory &amp; warm Win32 paste |
 | **macOS (Apple Silicon)** | `Dicta-1.4.0-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
 
@@ -76,10 +76,11 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 ## ✨ Features
 
 ### Speed & Transcription Engine
-- **⚡ Sub-400ms Cloud Speed, Zero Local Bloat:** Captures lightweight 16kHz mono audio in memory, pre-warms Groq TLS & model cache on recording start, and streams to **Groq LPU** (`whisper-large-v3-turbo` with automatic `whisper-large-v3` fallback).
+- **⚡ Sub-400ms Cloud Speed, Zero Local Bloat:** Captures lightweight 16kHz mono PCM audio via a CSP-safe `AudioWorklet` ring buffer, pre-warms Groq TLS & model cache on recording start, and streams to **Groq LPU** (`whisper-large-v3-turbo` with automatic `whisper-large-v3` fallback).
+- **🎚️ Cleanup Intensity & Hold-to-Talk:** Choose between **Light**, **Balanced**, and **Rewrite** AI polish levels, and use **Hold-to-Talk** on the Dictate button (all platforms) or global shortcut (Hyprland / Wayland) to speak and release to paste immediately.
 - **💬 Word-by-Word Live Preview & Filler Removal:** Streams partial transcripts word-by-word into the Apple Glass floating pill with sweeping strikethrough and collapse animations on spoken filler words (`um`, `uh`, `basically`, etc.).
 - **🎙️ Always-Warm Mic, Whisper Mode & Bluetooth Guard:** Keeps your mic primed for `0 ms` capture start, boosts quiet speech (`3×` gain + compressor), and detects Bluetooth headset latency.
-- **🛡️ Zero-Loss Reliability:** Automatic HTTP `429`/`5xx` retries, full offline `whisper.cpp` rescue when enabled, actionable pill error states, and **Retry Audio** recovery.
+- **🛡️ Zero-Loss Reliability:** Automatic HTTP `429`/`5xx` retries, full offline `whisper.cpp` rescue with deterministic cleanup, actionable pill error states, and disk-persisted **Retry Audio** recovery across restarts.
 
 ### Smart Context & Automation
 - **🏗️ Prompt Architect Mode for Coding Agents:** Converts spoken engineering thoughts into structured prompts (Goal, Context, Constraints) for Cursor, Claude Code, and T3 Code.
@@ -87,6 +88,7 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 - **⚡ Voice Actions & Webhooks:** Start dictations with spoken triggers (e.g. `Log task: ...`) to append to Markdown/Obsidian files, POST JSON to webhooks, or run local shell scripts.
 - **🎛️ Custom Modes & Browser-Tab Rules:** Build reusable custom prompts with 1-click presets (`+ GitHub PR`, `+ Gmail`, `+ Linear`, `+ Slack / Discord`) that match active apps or browser tab titles automatically.
 - **🎯 Active-App Tone Matching & Adaptive Style Memory:** Adapts formatting for IDEs/terminals (`code`), email clients (`email`), or notes (`notes`), and learns formatting preferences from History mode switches.
+- **📝 Notes Markdown Export & Project Term Importer:** Export any meeting or voice note directly as `.md` and scan a local repository (`package.json` + top-level symbols) to populate your Dictionary in one click.
 
 ### Privacy, Offline & Multilingual
 - **📦 Local-First Setup & 1-Click Offline Engine:** Skip the Groq API key during onboarding and install `whisper-cli` + a hardware-matched GGML model (`tiny.en`, `base.en`, `base`, or `small.en`) in one click.

@@ -353,6 +353,10 @@
                   <svg class="pi-icon"><use href="#pi-copy-default"></use></svg>
                   Copy
                 </button>
+                <button id="exportNoteMdBtn" class="btn" type="button">
+                  <svg class="pi-icon"><use href="#pi-download-down"></use></svg>
+                  Export .md
+                </button>
                 <button id="saveNoteBtn" class="btn primary">
                   <svg class="pi-icon"><use href="#pi-check-tick-circle"></use></svg>
                   Save Note
@@ -373,6 +377,12 @@
             <div>
               <h1>Dictionary</h1>
               <p class="subtitle">Teach Dicta custom names, acronyms, and spellings (also sent as Whisper hints).</p>
+            </div>
+            <div class="head-actions">
+              <button id="importRepoTermsBtn" type="button" class="btn">
+                <svg class="pi-icon"><use href="#pi-folder-open"></use></svg>
+                Import Project Terms
+              </button>
             </div>
           </div>
           <div class="card">
@@ -622,6 +632,17 @@
               </div>
               <div class="toggle-row">
                 <div>
+                  <strong>Cleanup Intensity</strong>
+                  <div class="subtitle" style="margin:0;">Control how strictly AI Polish edits your spoken phrasing</div>
+                </div>
+                <div class="segmented" id="cleanupIntensitySelector">
+                  <button type="button" class="seg-btn" data-intensity="light">Light</button>
+                  <button type="button" class="seg-btn active" data-intensity="balanced">Balanced</button>
+                  <button type="button" class="seg-btn" data-intensity="rewrite">Rewrite</button>
+                </div>
+              </div>
+              <div class="toggle-row">
+                <div>
                   <strong>Auto-Tone Matching</strong>
                   <div class="subtitle" style="margin:0;">Automatically adapt style (Code, Email, Notes) based on your active app</div>
                 </div>
@@ -806,8 +827,8 @@
             <div class="card">
               <div class="toggle-row" style="margin-bottom:12px;">
                 <div>
-                  <strong>Hold-to-Talk (Hyprland / Wayland)</strong>
-                  <div class="subtitle" style="margin:0;">Hold your dictate shortcut to speak and release to paste immediately</div>
+                  <strong>Hold-to-Talk</strong>
+                  <div class="subtitle" style="margin:0;">Hold the Dictate button (all platforms) or your global shortcut (Hyprland / Wayland) to speak, and release to paste immediately</div>
                 </div>
                 <label class="switch"><input id="holdToTalkChk" type="checkbox" /><span class="slider"></span></label>
               </div>

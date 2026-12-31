@@ -28,6 +28,7 @@ const {
   translateAudioToEnglish,
   transcribeLongAudio,
   runCleanupLLM,
+  deterministicClean,
   isVoiceEditInstruction,
   summarizeNote,
   verifyApiKey,
@@ -53,7 +54,8 @@ const {
   getActiveAppContext,
   inferToneFromApp,
   registerHyprBinds,
-  unregisterHyprBinds
+  unregisterHyprBinds,
+  unregisterHyprBindsSync
 } = require('./platform');
 
 // On Linux, XWayland/X11 gives reliable globalShortcut, always-on-top pill positioning, and transparent overlays.
@@ -85,7 +87,16 @@ let quitting = false;
 let activeHotkey = null;
 let triggerPort = null;
 let triggerServer = null;
+let lastToggleDispatchAt = 0;
+let hyprBindsActive = false;
 const store = new Store();
+
+function dispatchToggleRecording() {
+  const now = Date.now();
+  if (now - lastToggleDispatchAt < 250) return;
+  lastToggleDispatchAt = now;
+  if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('recording:toggle');
+}
 
 function startTriggerServer() {
   return new Promise((resolve) => {
@@ -94,10 +105,12 @@ function startTriggerServer() {
       res.end('ok');
       const u = req.url || '/';
       if (u === '/toggle') {
-        if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('recording:toggle');
+        dispatchToggleRecording();
       } else if (u === '/start') {
+        console.log('[dicta] HTTP /start');
         if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('recording:start');
       } else if (u === '/stop') {
+        console.log('[dicta] HTTP /stop');
         if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('recording:stop');
       } else if (u === '/paste-last') {
         const last = store.state.hist?.[0];
@@ -215,6 +228,11 @@ function createMainWindow() {
 
   mainWin.setMenu(null);
   mainWin.loadFile(path.join(__dirname, '../renderer/index.html'));
+  mainWin.webContents.on('console-message', (_e, level, message) => {
+    if (level >= 2 || String(message).startsWith('[dicta]')) {
+      console.log(`[renderer:${level}] ${message}`);
+    }
+  });
 
   if (isDev) {
     mainWin.webContents.openDevTools({ mode: 'detach' });
@@ -275,7 +293,8 @@ function registerAllHotkeys(shortcuts) {
   };
 
   tryReg(s.dictate, () => {
-    if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('recording:toggle');
+    if (hyprBindsActive && store.state.cfg?.holdToTalk) return;
+    dispatchToggleRecording();
   });
   tryReg(s.pasteLast, async () => {
     const last = store.state.hist?.[0];
@@ -304,7 +323,11 @@ function registerAllHotkeys(shortcuts) {
       { acc: s.pasteLast, url: `${base}/paste-last` },
       { acc: s.openNotes, url: `${base}/notes` },
       { acc: s.showLastChanges, url: `${base}/history` }
-    ]).catch(() => {});
+    ]).then((ok) => {
+      hyprBindsActive = Boolean(ok);
+    }).catch(() => {
+      hyprBindsActive = false;
+    });
   }
   if (errors.length) {
     return { ok: false, error: errors.join('; ') };
@@ -394,7 +417,6 @@ app.whenReady().then(async () => {
   } else if (initialState.cfg.hotkey) {
     registerGlobalHotkey(initialState.cfg.hotkey);
   }
-  prewarmGroqConnection();
 
   if (autoUpdater && app.isPackaged) {
     setTimeout(() => {
@@ -419,11 +441,19 @@ app.whenReady().then(async () => {
 app.on('before-quit', () => {
   quitting = true;
   globalShortcut.unregisterAll();
-  unregisterHyprBinds();
+  unregisterHyprBindsSync();
   if (triggerServer) {
     try { triggerServer.close(); } catch {}
   }
 });
+
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    quitting = true;
+    unregisterHyprBindsSync();
+    app.quit();
+  });
+}
 
 app.on('window-all-closed', () => {
   // Keep running in tray
@@ -734,6 +764,100 @@ ipcMain.handle('notes:transcribeFile', async (_, payload = {}) => {
   return { ok: true, filename, text, state: nextState };
 });
 
+ipcMain.handle('notes:exportMarkdown', async (_, { title, body, createdAt }) => {
+  const safeTitle = String(title || 'Dicta Note').trim() || 'Dicta Note';
+  const slug = safeTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'dicta-note';
+  const { canceled, filePath } = await dialog.showSaveDialog(mainWin, {
+    title: 'Export Note as Markdown',
+    defaultPath: `${slug}.md`,
+    filters: [{ name: 'Markdown', extensions: ['md'] }]
+  });
+  if (canceled || !filePath) return { canceled: true };
+  const dateLine = new Date(createdAt || Date.now()).toISOString().slice(0, 16).replace('T', ' ');
+  const md = `# ${safeTitle}\n\n*Exported from Dicta · ${dateLine}*\n\n${String(body || '').trim()}\n`;
+  await fs.promises.writeFile(filePath, md, 'utf8');
+  return { canceled: false, filePath };
+});
+
+ipcMain.handle('dict:scanRepoTerms', async () => {
+  const { canceled, filePaths } = await dialog.showOpenDialog(mainWin, {
+    title: 'Select Project Folder to Import Technical Terms',
+    properties: ['openDirectory']
+  });
+  if (canceled || !filePaths || !filePaths[0]) return { canceled: true, terms: [] };
+  const root = filePaths[0];
+  const found = new Set();
+
+  const pkgPath = path.join(root, 'package.json');
+  try {
+    const pkg = JSON.parse(await fs.promises.readFile(pkgPath, 'utf8'));
+    if (pkg.name) found.add(pkg.name);
+    for (const depMap of [pkg.dependencies, pkg.devDependencies]) {
+      if (!depMap) continue;
+      for (const dep of Object.keys(depMap)) {
+        const clean = dep.replace(/^@[^/]+\//, '');
+        if (clean.length >= 3 && clean.length <= 32) found.add(clean);
+      }
+    }
+  } catch {}
+
+  const dirs = [root, path.join(root, 'src'), path.join(root, 'app')];
+  for (const dir of dirs) {
+    try {
+      const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === 'dist') continue;
+        const stem = entry.isFile() ? entry.name.replace(/\.[^.]+$/, '') : entry.name;
+        if (/^[A-Za-z][A-Za-z0-9_.-]{2,28}$/.test(stem) && !/^(index|main|app|test|utils|types)$/i.test(stem)) {
+          found.add(stem);
+        }
+      }
+    } catch {}
+  }
+
+  return { canceled: false, folder: path.basename(root), terms: Array.from(found).slice(0, 60) };
+});
+
+function getFailedAudioPaths() {
+  const dir = app.getPath('userData');
+  return {
+    bin: path.join(dir, 'last-failed-audio.bin'),
+    meta: path.join(dir, 'last-failed-audio.json')
+  };
+}
+
+ipcMain.handle('audio:saveFailed', async (_, { wavBytes, filename, mimeType, durationSec }) => {
+  try {
+    const { bin, meta } = getFailedAudioPaths();
+    fs.writeFileSync(bin, Buffer.from(wavBytes));
+    fs.writeFileSync(meta, JSON.stringify({ filename, mimeType, durationSec, ts: Date.now() }), 'utf8');
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('audio:loadFailed', async () => {
+  try {
+    const { bin, meta } = getFailedAudioPaths();
+    if (!fs.existsSync(bin) || !fs.existsSync(meta)) return null;
+    const info = JSON.parse(fs.readFileSync(meta, 'utf8'));
+    const buf = fs.readFileSync(bin);
+    return { wavBytes: new Uint8Array(buf), ...info };
+  } catch {
+    return null;
+  }
+});
+
+ipcMain.handle('audio:clearFailed', async () => {
+  try {
+    const { bin, meta } = getFailedAudioPaths();
+    if (fs.existsSync(bin)) fs.unlinkSync(bin);
+    if (fs.existsSync(meta)) fs.unlinkSync(meta);
+  } catch {}
+  return { ok: true };
+});
+
 ipcMain.handle('history:reprocess', async (_, { id, mode }) => {
   const state = store.state;
   const apiKey = store.getApiKey();
@@ -951,6 +1075,7 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
   const effectiveCustomPrompt = matchedCustom ? matchedCustom.prompt : cfg.customPrompt;
 
   if (!rawTranscript) {
+    console.log(`[dicta] dictation:process empty (${wavBytes?.byteLength || 0} bytes)`);
     return { empty: true, reason: `Groq returned empty transcript (${wavBytes.byteLength} bytes)`, text: '', timings: { whisperMs, llmMs: 0, pasteMs: 0, totalMs: Date.now() - t0 } };
   }
 
@@ -1060,12 +1185,16 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
           surroundingText,
           pinnedLangs: cfg.pinnedLangs,
           codeSwitchPreserve: cfg.codeSwitchPreserve !== false,
-          styleMemory: cfg.adaptiveStyle !== false ? (state.styleMemory || []) : []
+          styleMemory: cfg.adaptiveStyle !== false ? (state.styleMemory || []) : [],
+          cleanupIntensity: cfg.cleanupIntensity || 'balanced'
         });
         working = applyDictionary(working, state.dict);
       } catch (err) {
         cleanupWarning = err.message;
       }
+    } else if (usedOffline && cfg.aiClean !== false && inferredMode !== 'raw' && working) {
+      working = deterministicClean(working);
+      working = applyDictionary(working, state.dict);
     }
 
     finalText = restoreTokens(working);
@@ -1107,7 +1236,7 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
       if (shouldRestore && pasteResult.pasted && prevClip && prevClip !== finalText) {
         setTimeout(() => {
           writeClipboard(prevClip).catch(() => {});
-        }, 180);
+        }, 450);
       }
     } else {
       await writeClipboard(finalText);
@@ -1126,6 +1255,7 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
     }).show();
   }
 
+  console.log(`[dicta] dictation:process saved=${!cfg.incognitoMode} pasted=${pasteResult.pasted} method=${pasteResult.method} words=${words}`);
   return {
     empty: false,
     entry,
