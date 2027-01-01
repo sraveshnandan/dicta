@@ -337,6 +337,21 @@ async function getCapabilities() {
       canAutoPaste: wtype || hyprctl || ydotool || xdotool
     };
   }
+  if (process.platform === 'darwin') {
+    let accTrusted = true;
+    try {
+      const { systemPreferences } = require('electron');
+      if (systemPreferences && typeof systemPreferences.isTrustedAccessibilityClient === 'function') {
+        accTrusted = systemPreferences.isTrustedAccessibilityClient(false);
+      }
+    } catch {}
+    return {
+      platform: 'darwin',
+      isWayland: false,
+      accessibilityTrusted: accTrusted,
+      canAutoPaste: accTrusted
+    };
+  }
   return {
     platform: process.platform,
     isWayland: false,

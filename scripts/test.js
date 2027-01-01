@@ -14,6 +14,8 @@ test('All JS files pass Node syntax check', () => {
     'src/main/platform.js',
     'src/preload/preload.js',
     'src/renderer/app.js',
+    'src/renderer/pcm-worklet.js',
+    'src/renderer/tinyasr-worker.js',
     'src/renderer/audio-processor.js',
     'scripts/dev.js'
   ];
@@ -475,4 +477,114 @@ test('Platform simulation (macOS darwin): osascript paste, comma-safe title pars
     assert.equal(pasteDenied.method, 'clipboard-only');
     assert.ok(pasteDenied.note.includes('Privacy & Security -> Accessibility'));
   });
+});
+
+test('macOS getCapabilities reflects Accessibility trust state', async () => {
+  const Module = require('node:module');
+  const origLoad = Module._load;
+  const origPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
+  const platformPath = path.join(rootDir, 'src/main/platform.js');
+  let trusted = false;
+
+  Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true });
+  Module._load = function (request, parent, isMain) {
+    if (request === 'electron') {
+      return {
+        clipboard: { readText: () => '', writeText: () => {} },
+        systemPreferences: { isTrustedAccessibilityClient: () => trusted }
+      };
+    }
+    return origLoad.call(this, request, parent, isMain);
+  };
+
+  try {
+    delete require.cache[platformPath];
+    const plat = require(platformPath);
+    const untrustedCaps = await plat.getCapabilities();
+    assert.equal(untrustedCaps.platform, 'darwin');
+    assert.equal(untrustedCaps.accessibilityTrusted, false);
+    assert.equal(untrustedCaps.canAutoPaste, false);
+
+    trusted = true;
+    const trustedCaps = await plat.getCapabilities();
+    assert.equal(trustedCaps.accessibilityTrusted, true);
+    assert.equal(trustedCaps.canAutoPaste, true);
+  } finally {
+    delete require.cache[platformPath];
+    Module._load = origLoad;
+    Object.defineProperty(process, 'platform', origPlatform);
+  }
+});
+
+test('Subagent fixes: Wizard offline IPC, Architect parity, Incognito/Offline isolation, and Landing OS detection', () => {
+  const appJs = fs.readFileSync(path.join(rootDir, 'src/renderer/app.js'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(rootDir, 'src/main/main.js'), 'utf8');
+  const landingTsx = fs.readFileSync(path.join(rootDir, 'web/src/components/openbot/LandingSections.tsx'), 'utf8');
+
+  // Wizard offline setup uses valid preload methods (getTinyAsrStatus + getOfflineStatus) and OS readiness
+  assert.equal(appJs.includes('getRecommendedOfflineModels'), false);
+  assert.equal(appJs.includes('checkOfflineCli'), false);
+  assert.ok(appJs.includes('window.voxa.getTinyAsrStatus?.('));
+  assert.ok(appJs.includes('wizPasteStatus'));
+  assert.ok(mainJs.includes('deterministicClean(rawText)'));
+
+  // Architect parity in tray, rerun, wizard, and macOS keycap
+  assert.ok(mainJs.includes("['architect', 'Architect']"));
+  assert.ok(appJs.includes('<option value="architect">Architect</option>'));
+  assert.ok(appJs.includes('data-m="architect">Architect</button>'));
+  assert.ok(appJs.includes("platformInfo.platform === 'darwin' ? '⌘' : 'Ctrl'"));
+
+  // Offline & Incognito guards
+  assert.ok(mainJs.includes('if (store.getApiKey()) {\n    prewarmGroqConnection();'));
+  assert.ok(mainJs.includes('if (wakeMatch && !usedOffline && apiKey)'));
+  assert.ok(mainJs.includes('if (cfg.notify && !cfg.incognitoMode && Notification.isSupported())'));
+  assert.ok(appJs.includes('if (!state?.cfg?.incognitoMode) {\n      lastFailedAudio = audioPayload;'));
+  assert.ok(appJs.includes("text: didPaste ? 'Inserted' : 'Copied'"));
+
+  // Landing OS detection mapping
+  assert.ok(landingTsx.includes("else if (ua.includes('mac')) setSelectedOs(PLATFORMS[0])"));
+  assert.ok(landingTsx.includes("isMobile ? 'Desktop Downloads'"));
+});
+
+test('Phase 1-5 TinyASR: Wasm module exports, 37-pack catalog, lang auto-matching, UI controls, and preTranscribedText wiring', async () => {
+  const os = require('node:os');
+  const { TINYASR_MODELS, getTinyAsrStatus, resolveTinyAsrForLang } = require(path.join(rootDir, 'src/main/offline.js'));
+  assert.ok(TINYASR_MODELS['en-ru-uk']);
+  assert.equal(Object.keys(TINYASR_MODELS).length, 37);
+
+  // Verify automatic language-to-pack resolution across all major languages
+  assert.equal(resolveTinyAsrForLang('en').pack.id, 'en-ru-uk');
+  assert.equal(resolveTinyAsrForLang('hi').pack.id, 'hi-mr-ur');
+  assert.equal(resolveTinyAsrForLang('es').pack.id, 'en-es-it-pt');
+  assert.equal(resolveTinyAsrForLang('zh').pack.id, 'zh');
+  assert.equal(resolveTinyAsrForLang('zh').lang, 'zh-Hans');
+  assert.equal(resolveTinyAsrForLang('ar').pack.id, 'ar');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dicta-tinyasr-test-'));
+  const st = getTinyAsrStatus(tmpDir, 'en-ru-uk', 'hi');
+  assert.equal(st.ready, false);
+  assert.equal(st.pack.id, 'hi-mr-ur');
+  assert.equal(st.resolvedLang, 'hi');
+  assert.equal(st.models.length, 37);
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+
+  // Verify bundled tinyasr.wasm compiles and exports expected C/Wasm symbols
+  const wasmPath = path.join(rootDir, 'src/renderer/vendor/tinyasr/tinyasr.wasm');
+  assert.ok(fs.existsSync(wasmPath), 'tinyasr.wasm must exist');
+  const wasmMod = await WebAssembly.compile(fs.readFileSync(wasmPath));
+  const exports = WebAssembly.Module.exports(wasmMod).map((e) => e.name);
+  for (const sym of ['tinyasr_alloc', 'tinyasr_dealloc', 'tinyasr_load', 'tinyasr_set_para', 'tinyasr_session_new', 'tinyasr_session_push', 'tinyasr_session_finish', 'tinyasr_session_free']) {
+    assert.ok(exports.includes(sym), `Missing TinyASR Wasm export: ${sym}`);
+  }
+
+  const html = fs.readFileSync(path.join(rootDir, 'src/renderer/index.html'), 'utf8');
+  assert.ok(html.includes('id="offlineEngineSel"'));
+  assert.ok(html.includes('id="tinyasrPackSelect"'));
+  assert.ok(html.includes('id="dlTinyAsrBtn"'));
+
+  const mainJs = fs.readFileSync(path.join(rootDir, 'src/main/main.js'), 'utf8');
+  assert.ok(mainJs.includes("ipcMain.handle('tinyasr:status'"));
+  assert.ok(mainJs.includes("ipcMain.handle('tinyasr:download'"));
+  assert.ok(mainJs.includes("ipcMain.handle('tinyasr:loadBuffers'"));
+  assert.ok(mainJs.includes('preTranscribedText'));
 });

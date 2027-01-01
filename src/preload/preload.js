@@ -19,6 +19,9 @@ contextBridge.exposeInMainWorld('voxa', {
   browseOfflineFile: (kind) => ipcRenderer.invoke('offline:browse', kind),
   downloadOfflineModel: (modelId) => ipcRenderer.invoke('offline:downloadModel', modelId),
   installOfflineCli: () => ipcRenderer.invoke('offline:installCli'),
+  getTinyAsrStatus: (packOrOpts) => ipcRenderer.invoke('tinyasr:status', packOrOpts),
+  downloadTinyAsrPack: (packId) => ipcRenderer.invoke('tinyasr:download', packId),
+  loadTinyAsrBuffers: (packId) => ipcRenderer.invoke('tinyasr:loadBuffers', packId),
   onOfflineDownloadProgress: (cb) => {
     const handler = (_, p) => cb(p);
     ipcRenderer.on('offline:downloadProgress', handler);

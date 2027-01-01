@@ -34,7 +34,16 @@ const {
   verifyApiKey,
   prewarmGroqConnection
 } = require('./groq');
-const { transcribeOffline, downloadOfflineModel, downloadWhisperCli, checkWhisperCli, getRecommendedOfflineModels } = require('./offline');
+const {
+  transcribeOffline,
+  downloadOfflineModel,
+  downloadWhisperCli,
+  checkWhisperCli,
+  getRecommendedOfflineModels,
+  getTinyAsrStatus,
+  downloadTinyAsrPack,
+  loadTinyAsrBuffers
+} = require('./offline');
 const { matchVoiceAction, executeVoiceAction } = require('./actions');
 const { applySnippets } = require('./snippets');
 let autoUpdater = null;
@@ -160,6 +169,7 @@ function buildTrayMenu() {
     ['email', 'Email'],
     ['code', 'Code'],
     ['notes', 'Notes'],
+    ['architect', 'Architect'],
     ['custom', 'Custom']
   ];
 
@@ -401,9 +411,11 @@ app.whenReady().then(async () => {
       }
     });
   }
-  prewarmGroqConnection();
   await startTriggerServer();
   const initialState = store.load();
+  if (store.getApiKey()) {
+    prewarmGroqConnection();
+  }
   createMainWindow();
   createPillWindow();
 
@@ -510,11 +522,15 @@ ipcMain.handle('paste:text', async (_, text) => {
 
 ipcMain.handle('dictation:practice', async (_, { rawText, mode }) => {
   const apiKey = store.getApiKey();
-  if (!apiKey) return { ok: false, error: 'Add your Groq API key first.' };
+  const dictTerms = (store.state.dict || []).map((d) => d.to).filter(Boolean);
+  if (!apiKey) {
+    const cleaned = applyDictionary(deterministicClean(rawText), store.state.dict);
+    return { ok: true, rawText, cleaned, offline: true };
+  }
   const cleaned = await runCleanupLLM({
     text: rawText,
     mode: mode || 'clean',
-    dictTerms: (store.state.dict || []).map((d) => d.to).filter(Boolean),
+    dictTerms,
     apiKey,
     isCommand: false
   });
@@ -705,6 +721,28 @@ ipcMain.handle('offline:downloadModel', async (_, modelId) => {
   });
   const nextState = store.save({ cfg: { whisperModelPath: res.filePath, offlineFallback: true } });
   return { ok: true, filePath: res.filePath, state: nextState };
+});
+
+ipcMain.handle('tinyasr:status', (_, payload) => {
+  const packId = (typeof payload === 'string' ? payload : payload?.packId) || store.state.cfg.tinyasrPackId || 'en-ru-uk';
+  const desiredLang = typeof payload === 'object' ? (payload?.lang || '') : '';
+  return getTinyAsrStatus(app.getPath('userData'), packId, desiredLang);
+});
+
+ipcMain.handle('tinyasr:download', async (_, packId) => {
+  const id = packId || store.state.cfg.tinyasrPackId || 'en-ru-uk';
+  const status = await downloadTinyAsrPack(id, app.getPath('userData'), (p) => {
+    if (mainWin && !mainWin.isDestroyed()) {
+      mainWin.webContents.send('offline:downloadProgress', p);
+    }
+  });
+  const nextState = store.save({ cfg: { tinyasrPackId: id, offlineEngine: 'tinyasr', offlineFallback: true } });
+  return { ok: true, status, state: nextState };
+});
+
+ipcMain.handle('tinyasr:loadBuffers', async (_, packId) => {
+  const id = packId || store.state.cfg.tinyasrPackId || 'en-ru-uk';
+  return loadTinyAsrBuffers(id, app.getPath('userData'));
 });
 
 ipcMain.handle('shell:openExternal', async (_, url) => {
@@ -986,9 +1024,10 @@ ipcMain.handle('updater:install', () => {
   }
 });
 
-ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, durationSec }) => {
+ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, durationSec, preTranscribedText }) => {
   const t0 = Date.now();
-  if (!wavBytes || wavBytes.byteLength < 1000) {
+  const hasPreText = typeof preTranscribedText === 'string' && preTranscribedText.trim().length > 0;
+  if (!hasPreText && (!wavBytes || wavBytes.byteLength < 1000)) {
     return { empty: true, reason: `Audio too small (${wavBytes ? wavBytes.byteLength : 0} bytes)`, text: '', timings: { whisperMs: 0, llmMs: 0, pasteMs: 0, totalMs: 0 } };
   }
   const state = store.state;
@@ -1018,9 +1057,12 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
   let rawTranscript = '';
   let usedOffline = false;
   let whisperWarning = null;
-  const wavBuf = Buffer.from(wavBytes);
+  const wavBuf = wavBytes ? Buffer.from(wavBytes) : null;
   try {
-    if (!apiKey && cfg.offlineFallback) {
+    if (hasPreText) {
+      usedOffline = true;
+      rawTranscript = preTranscribedText.trim();
+    } else if (!apiKey && cfg.offlineFallback) {
       usedOffline = true;
       rawTranscript = await transcribeOffline({
         wavBuffer: wavBuf,
@@ -1094,7 +1136,7 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
   const tLlm = Date.now();
   const actionMatch = !wakeMatch ? matchVoiceAction(rawTranscript, state.voiceActions) : null;
 
-  if (wakeMatch) {
+  if (wakeMatch && !usedOffline && apiKey) {
     isCommand = true;
     const instruction = wakeMatch[1].trim();
     const selectedText = cfg.autoPaste ? await grabSelectedText() : '';
@@ -1109,7 +1151,7 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
       cleanupWarning = err.message;
       finalText = instruction;
     }
-  } else if (cfg.voiceEditSelected !== false && surroundingText && surroundingText.trim() && isVoiceEditInstruction(rawTranscript)) {
+  } else if (!usedOffline && apiKey && cfg.voiceEditSelected !== false && surroundingText && surroundingText.trim() && isVoiceEditInstruction(rawTranscript)) {
     isVoiceEdit = true;
     try {
       finalText = await runCleanupLLM({
@@ -1246,7 +1288,7 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
   const pasteMs = Date.now() - tPaste;
   const timings = { whisperMs, llmMs, pasteMs, totalMs: Date.now() - t0 };
 
-  if (cfg.notify && Notification.isSupported()) {
+  if (cfg.notify && !cfg.incognitoMode && Notification.isSupported()) {
     new Notification({
       title: 'Dicta',
       icon: path.join(__dirname, '../../assets/icon.png'),
