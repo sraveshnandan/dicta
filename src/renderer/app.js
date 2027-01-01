@@ -106,8 +106,9 @@ function switchView(name) {
 
 function renderKeycaps(acc) {
   if (!acc) return '<span class="kbd">Unset</span>';
+  const cmdLabel = platformInfo.platform === 'darwin' ? '⌘' : 'Ctrl';
   return acc
-    .replace('CommandOrControl', 'Ctrl')
+    .replace('CommandOrControl', cmdLabel)
     .split('+')
     .map((k) => `<span class="kbd">${escapeHtml(k)}</span>`)
     .join(' ');
@@ -401,13 +402,90 @@ async function syncWarmMic() {
 
 let livePreviewText = '';
 let meetingLoopbackStream = null;
+let tinyAsrWorker = null;
+let tinyAsrLoadedPack = null;
+let tinyAsrActive = false;
+let tinyAsrStopResolver = null;
+let tinyAsrReadyCache = false;
+
+function downsampleTo16k(float32Chunk, inputRate) {
+  if (!inputRate || inputRate === 16000) return new Float32Array(float32Chunk);
+  const ratio = inputRate / 16000;
+  const outLen = Math.max(1, Math.floor(float32Chunk.length / ratio));
+  const out = new Float32Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    out[i] = float32Chunk[Math.min(float32Chunk.length - 1, Math.floor(i * ratio))];
+  }
+  return out;
+}
+
+async function ensureTinyAsrWorker(packId) {
+  if (!tinyAsrWorker) {
+    tinyAsrWorker = new Worker('tinyasr-worker.js');
+    tinyAsrWorker.onmessage = (ev) => {
+      const m = ev.data || {};
+      if (m.type === 'partial' && recording && tinyAsrActive) {
+        livePreviewText = m.text || '';
+        window.voxa.setPillState({
+          visible: true,
+          status: 'listening',
+          level: 0.25,
+          elapsedSec: (performance.now() - recStartTime) / 1000,
+          liveText: livePreviewText
+        });
+      } else if (m.type === 'final' && tinyAsrStopResolver) {
+        const resolve = tinyAsrStopResolver;
+        tinyAsrStopResolver = null;
+        resolve(m.text || '');
+      } else if (m.type === 'error') {
+        log(`TinyASR note: ${m.text}`);
+        if (tinyAsrStopResolver) {
+          const resolve = tinyAsrStopResolver;
+          tinyAsrStopResolver = null;
+          resolve('');
+        }
+      }
+    };
+  }
+  if (tinyAsrLoadedPack === packId) return true;
+  const bufs = await window.voxa.loadTinyAsrBuffers(packId);
+  await new Promise((resolve, reject) => {
+    const onMsg = (ev) => {
+      if (ev.data?.type === 'ready') {
+        tinyAsrWorker.removeEventListener('message', onMsg);
+        tinyAsrLoadedPack = bufs.file;
+        resolve(true);
+      } else if (ev.data?.type === 'error') {
+        tinyAsrWorker.removeEventListener('message', onMsg);
+        reject(new Error(ev.data.text));
+      }
+    };
+    tinyAsrWorker.addEventListener('message', onMsg);
+    tinyAsrWorker.postMessage(
+      { type: 'init', vad: bufs.vad.buffer, para: bufs.para ? bufs.para.buffer : null, file: bufs.file, modelBuf: bufs.model.buffer },
+      [bufs.vad.buffer, bufs.model.buffer, ...(bufs.para ? [bufs.para.buffer] : [])]
+    );
+  });
+  return true;
+}
 
 async function startRecording(forNote = false, withSystemAudio = false) {
   if (recording || starting || processing) return;
   const hasKey = Boolean(state?.cfg?.groqKey || platformInfo.hasEnvKey);
-  const hasLocal = Boolean(state?.cfg?.offlineFallback && state?.cfg?.whisperModelPath);
+  const pinned = Array.isArray(state?.cfg?.pinnedLangs) ? state.cfg.pinnedLangs : ['en'];
+  const desiredLang = (state?.cfg?.lang || '').trim() || pinned[0] || 'en';
+  let tinyStatus = null;
+  if (!hasKey && state?.cfg?.offlineFallback && (state?.cfg?.offlineEngine || 'tinyasr') === 'tinyasr') {
+    tinyStatus = await window.voxa.getTinyAsrStatus?.({ packId: state?.cfg?.tinyasrPackId, lang: desiredLang }).catch(() => null);
+    tinyAsrReadyCache = Boolean(tinyStatus?.ready);
+  }
+  const hasTinyAsr = Boolean(tinyStatus?.ready);
+  const hasLocal = Boolean(state?.cfg?.offlineFallback && (state?.cfg?.whisperModelPath || hasTinyAsr));
   if (!hasKey && !hasLocal) {
-    showBanner('Add your Groq API key or enable a local offline model in Settings before dictating.', false, 'Open Settings');
+    const missingHint = tinyStatus?.pack
+      ? `Download the "${tinyStatus.pack.label}" TinyASR pack (~${tinyStatus.pack.sizeMB} MB) in Settings -> Offline, or add a Groq key.`
+      : 'Add your Groq API key or enable a local offline model in Settings before dictating.';
+    showBanner(missingHint, false, 'Open Settings');
     switchView('settings');
     return;
   }
@@ -416,7 +494,20 @@ async function startRecording(forNote = false, withSystemAudio = false) {
   cancelPendingStart = false;
   noteDictateMode = forNote;
   livePreviewText = '';
+  tinyAsrActive = false;
   if (hasKey) window.voxa.prewarm?.();
+  if (!hasKey && hasTinyAsr && tinyStatus?.pack) {
+    try {
+      const packId = tinyStatus.pack.id;
+      await ensureTinyAsrWorker(packId);
+      const lang = tinyStatus.resolvedLang || desiredLang;
+      tinyAsrWorker.postMessage({ type: 'start', file: tinyStatus.pack.file, lang });
+      tinyAsrActive = true;
+    } catch (err) {
+      log(`TinyASR init fallback: ${err.message}`);
+      tinyAsrActive = false;
+    }
+  }
   hideBanner();
   $('talkBtn').classList.add('recording');
   $('talkLbl').textContent = 'Stop';
@@ -491,7 +582,13 @@ async function startRecording(forNote = false, withSystemAudio = false) {
         pcmProcessor = new AudioWorkletNode(audioCtx, 'dicta-pcm-processor');
         pcmProcessor.port.onmessage = (ev) => {
           if (!recording) return;
-          if (ev.data && ev.data.length) pcmChunks.push(ev.data);
+          if (ev.data && ev.data.length) {
+            pcmChunks.push(ev.data);
+            if (tinyAsrActive && tinyAsrWorker) {
+              const down = downsampleTo16k(ev.data, pcmSampleRate);
+              tinyAsrWorker.postMessage({ type: 'audio', pcm: down }, [down.buffer]);
+            }
+          }
         };
       } else {
         pcmProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
@@ -567,7 +664,7 @@ async function startRecording(forNote = false, withSystemAudio = false) {
     let previewCount = 0;
     let previewPaused = false;
     window.__previewTimerId = setInterval(async () => {
-      if (!recording || previewInFlight || previewPaused || !window.voxa.previewDictationChunk) return;
+      if (!recording || tinyAsrActive || previewInFlight || previewPaused || !window.voxa.previewDictationChunk) return;
       if (state?.cfg?.livePreview === false || !recordedBlobs.length || previewCount >= 7) return;
       previewInFlight = true;
       previewCount += 1;
@@ -706,11 +803,34 @@ async function stopRecording() {
   recordedBlobs = [];
   await cleanupAudio();
 
+  const wasTinyAsr = tinyAsrActive;
+  tinyAsrActive = false;
+  let preTranscribedText = '';
+  if (wasTinyAsr && tinyAsrWorker) {
+    preTranscribedText = await new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        tinyAsrStopResolver = null;
+        resolve(livePreviewText || '');
+      }, 3000);
+      tinyAsrStopResolver = (txt) => {
+        clearTimeout(timer);
+        resolve(txt || livePreviewText || '');
+      };
+      tinyAsrWorker.postMessage({ type: 'stop' });
+    });
+  }
+
   $('talkBtn').classList.remove('recording');
   $('noteDictateBtn').textContent = 'Dictate Note';
   $('noteDictateBtn').style.background = '';
   $('noteDictateBtn').style.borderColor = '';
   drawIdleWave();
+
+  if (preTranscribedText && preTranscribedText.trim() && durationSec >= 0.35) {
+    const wavBytes = fastWav ? new Uint8Array(fastWav) : new Uint8Array(0);
+    await processCapturedAudio({ wavBytes, filename: 'audio.wav', mimeType: 'audio/wav', durationSec, preTranscribedText: preTranscribedText.trim() });
+    return;
+  }
 
   if (fastWav && durationSec >= 0.35) {
     const wavBytes = new Uint8Array(fastWav);
@@ -750,7 +870,7 @@ function formatPillError(msg = '') {
 let lastFailedAudio = null;
 
 async function processCapturedAudio(audioPayload) {
-  const { wavBytes, filename, mimeType, durationSec } = audioPayload;
+  const { wavBytes, filename, mimeType, durationSec, preTranscribedText } = audioPayload;
   processing = true;
   $('talkBtn').classList.add('processing');
   $('talkLbl').textContent = 'Writing…';
@@ -762,7 +882,8 @@ async function processCapturedAudio(audioPayload) {
       wavBytes,
       filename,
       mimeType,
-      durationSec
+      durationSec,
+      preTranscribedText
     });
 
     lastFailedAudio = null;
@@ -782,12 +903,13 @@ async function processCapturedAudio(audioPayload) {
       }
 
       const ms = res.timings ? ` · ${res.timings.totalMs}ms` : '';
-      $('stateLbl').textContent = (res.pasteResult?.pasted ? 'Inserted' : 'Copied to clipboard') + ms;
+      const didPaste = Boolean(res.pasteResult?.pasted);
+      $('stateLbl').textContent = (didPaste ? 'Inserted' : 'Copied to clipboard') + ms;
 
       window.voxa.setPillState({
         visible: true,
         status: 'delivered',
-        text: `Inserted`,
+        text: didPaste ? 'Inserted' : 'Copied',
         meta: `${res.entry.words} WORDS`
       });
       setTimeout(() => {
@@ -798,17 +920,23 @@ async function processCapturedAudio(audioPayload) {
         const pasteInfo = res.pasteResult?.method ? ` · Paste: ${res.pasteResult.method}` : '';
         log(`Timings: Whisper ${res.timings.whisperMs}ms · LLM ${res.timings.llmMs}ms · Paste ${res.timings.pasteMs}ms · Total ${res.timings.totalMs}ms${pasteInfo}`);
       }
+      if (!didPaste && res.pasteResult?.note) {
+        log(`Paste note: ${res.pasteResult.note}`);
+      }
       if (res.cleanupWarning) {
         log(`Fallback note: ${res.cleanupWarning}`);
       }
       renderAll();
     }
   } catch (err) {
-    lastFailedAudio = audioPayload;
-    window.voxa.saveFailedAudio?.(audioPayload).catch(() => {});
+    if (!state?.cfg?.incognitoMode) {
+      lastFailedAudio = audioPayload;
+      window.voxa.saveFailedAudio?.(audioPayload).catch(() => {});
+    }
     const pillMsg = formatPillError(err.message);
     log(`Processing error: ${err.message}`);
-    showBanner(`${err.message} (Your ${durationSec.toFixed(1)}s recording is saved - click Retry)`, true, 'Retry Audio', () => {
+    const retryNote = !state?.cfg?.incognitoMode ? ` (Your ${durationSec.toFixed(1)}s recording is saved - click Retry)` : '';
+    showBanner(`${err.message}${retryNote}`, true, state?.cfg?.incognitoMode ? null : 'Retry Audio', () => {
       if (!lastFailedAudio || processing) return;
       hideBanner();
       processCapturedAudio(lastFailedAudio);
@@ -1046,6 +1174,7 @@ function renderHistoryDetail(item) {
           <option value="email">Email</option>
           <option value="code">Code</option>
           <option value="notes">Notes</option>
+          <option value="architect">Architect</option>
         </select>
       </div>
       <button id="detDelBtn" class="btn danger">Delete</button>
@@ -1448,9 +1577,9 @@ function renderWizard() {
   } else if (wizardStep === 1) {
     body.innerHTML = `
       <div>
-        <h1 style="margin-bottom:8px;">Choose your microphone</h1>
-        <p class="subtitle">Select the audio input Dicta should listen to.</p>
-        <div class="card" style="margin-top:20px;">
+        <h1 style="margin-bottom:8px;">Microphone &amp; OS Readiness</h1>
+        <p class="subtitle">Verify your audio input and confirm Dicta can auto-paste into your apps.</p>
+        <div class="card" style="margin-top:16px;">
           <div class="field" style="margin-bottom:12px;">
             <label for="wizMic">Input device</label>
             <select id="wizMic">${$('micSelect').innerHTML}</select>
@@ -1460,8 +1589,29 @@ function renderWizard() {
             <span id="wizMicStatus" class="subtitle" style="margin:0;">Click to verify live audio input</span>
           </div>
         </div>
+        <div class="card" style="margin-top:10px;">
+          <div style="font-weight:600;font-size:13px;margin-bottom:4px;">OS Auto-Paste &amp; Permissions</div>
+          <div id="wizPasteStatus" class="subtitle" style="margin:0;">Checking system capabilities…</div>
+        </div>
       </div>
     `;
+    window.voxa.getPlatformCaps?.().then((caps) => {
+      const pEl = $('wizPasteStatus');
+      if (!pEl || !caps) return;
+      if (caps.platform === 'linux') {
+        if (caps.canAutoPaste) {
+          pEl.textContent = `Linux auto-paste ready ✓ (${[caps.hyprctl && 'hyprctl', caps.wtype && 'wtype', caps.ydotool && 'ydotool', caps.xdotool && 'xdotool'].filter(Boolean).join(', ')})`;
+        } else {
+          pEl.innerHTML = 'Clipboard-only right now. For auto-paste on Wayland/X11, install <code>wtype</code> + <code>wl-clipboard</code> (or <code>xdotool</code> on X11).';
+        }
+      } else if (caps.platform === 'darwin') {
+        pEl.textContent = caps.canAutoPaste
+          ? 'macOS Accessibility auto-paste ready ✓'
+          : 'Enable Dicta in System Settings -> Privacy & Security -> Accessibility for auto-paste.';
+      } else {
+        pEl.textContent = 'Windows auto-paste ready ✓';
+      }
+    }).catch(() => {});
     $('wizMic').value = state.cfg.micId || 'default';
     $('wizMic').onchange = async (e) => {
       state = await window.voxa.saveState({ cfg: { micId: e.target.value } });
@@ -1505,17 +1655,18 @@ function renderWizard() {
           ? `Mic working! Peak level ${(maxPeak * 100).toFixed(0)}%`
           : 'Mic connected, but very quiet — check input volume';
       } catch (err) {
-        statusEl.textContent = `Mic error: ${err.message}`;
+        statusEl.textContent = `Mic error: ${err.message}. Check OS microphone permissions or switch Input device to Default.`;
       } finally {
         btn.disabled = false;
       }
     });
   } else if (wizardStep === 2) {
-    const hasLocalReady = Boolean(state.cfg?.offlineFallback && state.cfg?.whisperModelPath);
+    const hasTinyReady = Boolean(state.cfg?.offlineFallback && (state.cfg?.offlineEngine || 'tinyasr') === 'tinyasr');
+    const hasLocalReady = Boolean(state.cfg?.offlineFallback && (state.cfg?.whisperModelPath || hasTinyReady));
     body.innerHTML = `
       <div>
-        <h1 style="margin-bottom:8px;">Connect Groq or Local Engine</h1>
-        <p class="subtitle">Use a free Groq API key for sub-400ms cloud speed, or install the local offline model if you prefer to skip the API key for now.</p>
+        <h1 style="margin-bottom:8px;">Connect Groq or On-Device TinyASR</h1>
+        <p class="subtitle">Use a free Groq API key for sub-400ms cloud speed, or install Telegram TinyASR (~33 MB, 75 languages) to run 100% on-device with zero API key.</p>
         <div class="card" style="margin-top:14px;">
           <div class="field" style="margin-bottom:10px;">
             <label for="wizKey">Option 1: Groq Cloud API Key (Optional)</label>
@@ -1528,13 +1679,13 @@ function renderWizard() {
           <button id="wizGetKey" class="btn" type="button">Get a free key at console.groq.com</button>
         </div>
         <div class="card" style="margin-top:10px;">
-          <div style="font-weight:600;font-size:13px;margin-bottom:4px;">Option 2: Set Up Locally (No API Key Needed)</div>
-          <p class="subtitle" style="margin:0 0 10px;">Downloads <code>whisper-cli</code> + a hardware-matched local Whisper model so dictation works immediately offline.</p>
+          <div style="font-weight:600;font-size:13px;margin-bottom:4px;">Option 2: Run 100% On-Device (TinyASR · No API Key Needed)</div>
+          <p class="subtitle" style="margin:0 0 10px;">Downloads a compact ~33 MB INT4 Zipformer pack + Silero VAD + punctuation engine. Streams live offline on CPU across 75 languages.</p>
           <div class="inline-form" style="margin-bottom:6px;">
             <select id="wizOfflineModel"></select>
-            <button id="wizSetupLocalBtn" class="btn primary" type="button">${hasLocalReady ? 'Reinstall Local Model' : 'Install Local Engine & Model'}</button>
+            <button id="wizSetupLocalBtn" class="btn primary" type="button">Install On-Device Pack</button>
           </div>
-          <div id="wizLocalMsg" class="subtitle" style="margin:0;">${hasLocalReady ? 'Local offline engine is ready ✓' : ''}</div>
+          <div id="wizLocalMsg" class="subtitle" style="margin:0;">${hasLocalReady ? 'On-device offline engine is enabled ✓' : ''}</div>
         </div>
       </div>
     `;
@@ -1546,37 +1697,39 @@ function renderWizard() {
       $('wizKeyMsg').textContent = res.ok ? `Valid ✓ (${res.chatModelsCount} chat models + Whisper)` : res.error;
       renderAll();
     };
-    window.voxa.getRecommendedOfflineModels?.().then((models) => {
+    const pinned = Array.isArray(state?.cfg?.pinnedLangs) ? state.cfg.pinnedLangs : ['en'];
+    const desiredLang = (state?.cfg?.lang || '').trim() || pinned[0] || 'en';
+    window.voxa.getTinyAsrStatus?.({ packId: state?.cfg?.tinyasrPackId || 'en-ru-uk', lang: desiredLang }).then((s) => {
       const sel = $('wizOfflineModel');
+      const models = s?.models;
       if (!sel || !Array.isArray(models)) return;
       sel.innerHTML = models.map((m) =>
-        `<option value="${escapeHtml(m.key)}" ${m.recommended ? 'selected' : ''}>${escapeHtml(m.label)} (${m.sizeMB} MB)${m.recommended ? ' - Recommended' : ''}</option>`
+        `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)} (~${m.sizeMB} MB)${m.installed ? ' ✓' : ''}</option>`
       ).join('');
+      sel.value = s.pack?.id || 'en-ru-uk';
+      if (s.ready && $('wizLocalMsg')) {
+        $('wizLocalMsg').textContent = `On-device TinyASR (${s.pack?.label}) is ready ✓`;
+        $('wizSetupLocalBtn').textContent = 'Ready ✓';
+      }
     }).catch(() => {});
     $('wizSetupLocalBtn').onclick = async () => {
       const btn = $('wizSetupLocalBtn');
       const msg = $('wizLocalMsg');
-      const modelKey = $('wizOfflineModel')?.value || 'base.en';
+      const packId = $('wizOfflineModel')?.value || 'en-ru-uk';
       btn.disabled = true;
+      msg.textContent = 'Downloading TinyASR on-device pack (VAD + Punctuation + Language)…';
       try {
-        const cliStatus = await window.voxa.checkOfflineCli?.();
-        if (!cliStatus?.ok) {
-          msg.textContent = 'Installing whisper-cli offline engine…';
-          const cliRes = await window.voxa.installOfflineCli();
-          if (cliRes?.state) state = cliRes.state;
-        }
-        msg.textContent = `Downloading ${modelKey} model…`;
-        const dlRes = await window.voxa.downloadOfflineModel(modelKey);
-        if (dlRes?.ok && dlRes.state) {
-          state = await window.voxa.saveState({ cfg: { offlineFallback: true } });
-          msg.textContent = `Local model ${modelKey} installed and enabled ✓`;
+        const res = await window.voxa.downloadTinyAsrPack(packId);
+        if (res?.ok && res.state) {
+          state = res.state;
+          msg.textContent = `On-device TinyASR (${packId}) installed and enabled ✓`;
           btn.textContent = 'Installed ✓';
           renderAll();
         } else {
-          msg.textContent = dlRes?.error || 'Download failed. You can retry anytime in Settings.';
+          msg.textContent = res?.error || 'Download failed. You can retry anytime in Settings -> Offline.';
         }
       } catch (err) {
-        msg.textContent = err.message || 'Local setup failed.';
+        msg.textContent = `${err.message || 'Local setup failed.'} (Check connection or retry in Settings -> Offline)`;
       } finally {
         btn.disabled = false;
       }
@@ -1612,7 +1765,7 @@ function renderWizard() {
         <div class="card" style="margin-top:16px;">
           <input id="wizTryIn" type="text" value="Um, let's meet Tuesday, no, Thursday at three." />
           <div style="margin-top:10px;display:flex;justify-content:flex-end;">
-            <button id="wizRunTry" class="btn primary" type="button">Polish with Groq →</button>
+            <button id="wizRunTry" class="btn primary" type="button">${(state?.cfg?.groqKey || platformInfo.hasEnvKey) ? 'Polish with Groq →' : 'Test Offline Cleanup →'}</button>
           </div>
           <div id="wizTryOut" class="diff-display" style="font-size:14px;padding:12px 0 4px;">Let's meet Thursday at three.</div>
         </div>
@@ -1642,6 +1795,7 @@ function renderWizard() {
             <button class="seg-btn ${state.cfg.mode === 'email' ? 'active' : ''}" data-m="email">Email</button>
             <button class="seg-btn ${state.cfg.mode === 'code' ? 'active' : ''}" data-m="code">Code</button>
             <button class="seg-btn ${state.cfg.mode === 'notes' ? 'active' : ''}" data-m="notes">Notes</button>
+            <button class="seg-btn ${state.cfg.mode === 'architect' ? 'active' : ''}" data-m="architect">Architect</button>
           </div>
         </div>
         <div class="card" style="margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
@@ -1674,10 +1828,14 @@ async function renderSystemCaps() {
     const caps = await window.voxa.getPlatformCaps();
     if (caps.platform === 'linux') {
       const pasteStatus = caps.canAutoPaste
-        ? `Auto-paste ready (${[caps.wtype && 'wtype', caps.ydotool && 'ydotool', caps.xdotool && 'xdotool'].filter(Boolean).join(', ')})`
+        ? `Auto-paste ready (${[caps.hyprctl && 'hyprctl', caps.wtype && 'wtype', caps.ydotool && 'ydotool', caps.xdotool && 'xdotool'].filter(Boolean).join(', ')})`
         : 'Clipboard-only (install wtype, ydotool, or xdotool for automatic Ctrl+V)';
       const clipStatus = caps.wlCopy ? 'wl-copy available' : 'Electron clipboard';
       el.innerHTML = `Linux${caps.isWayland ? ' (Wayland + XWayland)' : ' (X11)'} · ${clipStatus} · <strong>${escapeHtml(pasteStatus)}</strong>`;
+    } else if (caps.platform === 'darwin') {
+      el.textContent = caps.canAutoPaste
+        ? 'macOS · Accessibility auto-paste ready'
+        : 'macOS · Enable Accessibility in System Settings -> Privacy & Security for auto-paste';
     } else {
       el.textContent = `${caps.platform} · Auto-paste ready`;
     }
@@ -2321,6 +2479,57 @@ async function init() {
   bindChk('notifyChk', 'notify');
   if ($('holdToTalkChk')) bindChk('holdToTalkChk', 'holdToTalk');
   if ($('offlineFallbackChk')) bindChk('offlineFallbackChk', 'offlineFallback');
+  if ($('offlineEngineSel')) {
+    const curEng = state?.cfg?.offlineEngine || 'tinyasr';
+    $('offlineEngineSel').querySelectorAll('.seg-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.eng === curEng);
+      b.addEventListener('click', async () => {
+        $('offlineEngineSel').querySelectorAll('.seg-btn').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        state = await window.voxa.saveState({ cfg: { offlineEngine: b.dataset.eng } });
+      });
+    });
+  }
+  async function refreshTinyAsrStatus() {
+    const txt = $('tinyasrStatusTxt');
+    const sel = $('tinyasrPackSelect');
+    if (!txt || !window.voxa.getTinyAsrStatus) return;
+    try {
+      const s = await window.voxa.getTinyAsrStatus(state?.cfg?.tinyasrPackId);
+      if (sel && Array.isArray(s.models)) {
+        sel.innerHTML = s.models.map((m) =>
+          `<option value="${escapeHtml(m.id)}">${escapeHtml(m.label)} (~${m.sizeMB} MB)${m.installed ? ' ✓' : ''}</option>`
+        ).join('');
+        sel.value = state?.cfg?.tinyasrPackId || s.pack?.id || 'en-ru-uk';
+      }
+      txt.textContent = s.ready ? `TinyASR ready (${s.pack?.label}) · 0ms streaming` : `Pack not downloaded (~${s.pack?.sizeMB || 33.4} MB)`;
+    } catch {}
+  }
+  refreshTinyAsrStatus();
+  if ($('tinyasrPackSelect')) {
+    $('tinyasrPackSelect').addEventListener('change', async (e) => {
+      state = await window.voxa.saveState({ cfg: { tinyasrPackId: e.target.value } });
+      refreshTinyAsrStatus();
+    });
+  }
+  if ($('dlTinyAsrBtn')) {
+    $('dlTinyAsrBtn').addEventListener('click', async () => {
+      const btn = $('dlTinyAsrBtn');
+      const txt = $('tinyasrStatusTxt');
+      const packId = $('tinyasrPackSelect')?.value || 'en-ru-uk';
+      btn.disabled = true;
+      if (txt) txt.textContent = 'Downloading TinyASR pack (VAD + Punctuation + Language)…';
+      try {
+        const res = await window.voxa.downloadTinyAsrPack(packId);
+        if (res?.state) state = res.state;
+        refreshTinyAsrStatus();
+      } catch (err) {
+        if (txt) txt.textContent = `Download error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
   if ($('whisperCliPathInput')) {
     $('whisperCliPathInput').addEventListener('change', async (e) => {
       state = await window.voxa.saveState({ cfg: { whisperCppPath: e.target.value.trim() || 'whisper-cli' } });

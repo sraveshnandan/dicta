@@ -43,6 +43,8 @@ const DEFAULT_STATE = {
     adaptiveStyle: true,
     holdToTalk: false,
     offlineFallback: false,
+    offlineEngine: 'tinyasr',
+    tinyasrPackId: 'en-ru-uk',
     whisperCppPath: 'whisper-cli',
     whisperModelPath: '',
     activeCustomModeId: '',

@@ -774,15 +774,35 @@
               <div class="card-header">
                 <span class="card-title" style="display:inline-flex;align-items:center;gap:8px;">
                   <svg class="pi-icon"><use href="#pi-settings-01"></use></svg>
-                  Offline Fallback (whisper.cpp)
+                  Offline Engine (TinyASR &amp; whisper.cpp)
                 </span>
               </div>
               <div class="toggle-row">
                 <div>
-                  <strong>Offline Fallback (whisper.cpp)</strong>
-                  <div class="subtitle" style="margin:0;">Automatically use a local whisper.cpp binary &amp; GGML model when offline</div>
+                  <strong>Offline Fallback</strong>
+                  <div class="subtitle" style="margin:0;">Run 100% locally with TinyASR streaming or whisper.cpp when offline or without an API key</div>
                 </div>
                 <label class="switch"><input id="offlineFallbackChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="field" style="margin-top:12px;">
+                <label>Preferred Offline Engine</label>
+                <div class="segmented" id="offlineEngineSel">
+                  <button type="button" class="seg-btn active" data-eng="tinyasr">TinyASR (~32 MB · Streaming)</button>
+                  <button type="button" class="seg-btn" data-eng="whispercpp">whisper.cpp (GGML)</button>
+                </div>
+              </div>
+              <div class="field" style="margin-top:12px;">
+                <label for="tinyasrPackSelect">TinyASR Language Pack (Telegram Apache 2.0 · Wasm)</label>
+                <div class="inline-form" style="margin-bottom:6px;">
+                  <select id="tinyasrPackSelect">
+                    <option value="en-ru-uk">English, Russian, Ukrainian (~33.4 MB)</option>
+                  </select>
+                  <button id="dlTinyAsrBtn" type="button" class="btn primary">
+                    <svg class="pi-icon"><use href="#pi-download-down"></use></svg>
+                    Download TinyASR
+                  </button>
+                </div>
+                <div id="tinyasrStatusTxt" class="subtitle" style="margin:0;"></div>
               </div>
               <div class="field" style="margin-top:12px;">
                 <label for="whisperCliPathInput">whisper.cpp CLI Binary</label>

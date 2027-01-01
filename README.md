@@ -80,7 +80,7 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 - **🎚️ Cleanup Intensity & Hold-to-Talk:** Choose between **Light**, **Balanced**, and **Rewrite** AI polish levels, and use **Hold-to-Talk** on the Dictate button (all platforms) or global shortcut (Hyprland / Wayland) to speak and release to paste immediately.
 - **💬 Word-by-Word Live Preview & Filler Removal:** Streams partial transcripts word-by-word into the Apple Glass floating pill with sweeping strikethrough and collapse animations on spoken filler words (`um`, `uh`, `basically`, etc.).
 - **🎙️ Always-Warm Mic, Whisper Mode & Bluetooth Guard:** Keeps your mic primed for `0 ms` capture start, boosts quiet speech (`3×` gain + compressor), and detects Bluetooth headset latency.
-- **🛡️ Zero-Loss Reliability:** Automatic HTTP `429`/`5xx` retries, full offline `whisper.cpp` rescue with deterministic cleanup, actionable pill error states, and disk-persisted **Retry Audio** recovery across restarts.
+- **🛡️ Zero-Loss Reliability:** Automatic HTTP `429`/`5xx` retries, full offline **TinyASR (Wasm)** &amp; `whisper.cpp` rescue with deterministic cleanup, actionable pill error states, and disk-persisted **Retry Audio** recovery across restarts.
 
 ### Smart Context & Automation
 - **🏗️ Prompt Architect Mode for Coding Agents:** Converts spoken engineering thoughts into structured prompts (Goal, Context, Constraints) for Cursor, Claude Code, and T3 Code.
@@ -91,7 +91,7 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 - **📝 Notes Markdown Export & Project Term Importer:** Export any meeting or voice note directly as `.md` and scan a local repository (`package.json` + top-level symbols) to populate your Dictionary in one click.
 
 ### Privacy, Offline & Multilingual
-- **📦 Local-First Setup & 1-Click Offline Engine:** Skip the Groq API key during onboarding and install `whisper-cli` + a hardware-matched GGML model (`tiny.en`, `base.en`, `base`, or `small.en`) in one click.
+- **📦 Local-First Setup &amp; 1-Click Offline Engine (75+ Languages):** Skip the Groq API key during onboarding and download **TinyASR** on-device WebAssembly language packs (37 packs covering 75+ languages with live streaming) or install `whisper-cli` + a hardware-matched GGML model (`tiny.en`, `base.en`, `base`, or `small.en`) in one click.
 - **🗣️ Bilingual Code-Switching & 1-Click Translation:** Preserves mixed-language speech cleanly across 2+ pinned languages or translates speech directly into English via Groq Whisper `/audio/translations`.
 - **🔒 Private by Default (BYOK) & Incognito Mode:** No account, no subscription, and no Dicta proxy server (`28,800s / 8 hours` per day free Groq tier), plus **Incognito Mode** to paste without saving history.
 
@@ -107,7 +107,7 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 ## 🚀 Quick Start
 
 1. **Download & Install** Dicta for your OS from [Releases](https://github.com/sraveshnandan/dicta/releases/latest).
-2. **Choose Cloud or Local in the Setup Wizard:** Paste a free Groq API key from [console.groq.com/keys](https://console.groq.com/keys), or click **Install Local Engine & Model** to run 100% offline with no API key.
+2. **Choose Cloud or Local in the Setup Wizard:** Paste a free Groq API key from [console.groq.com/keys](https://console.groq.com/keys), or download an on-device **TinyASR** language pack to run 100% offline with no API key. Check OS auto-paste &amp; microphone readiness right in Step 1.
 3. **Press your global shortcut** (`Ctrl+Shift+Space` or `Shift+Space` by default) in any app, speak naturally, and press again to paste polished text right at your cursor.
 
 ---

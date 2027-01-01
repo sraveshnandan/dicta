@@ -64,14 +64,16 @@ function PlatformOsIcon({ os }: { os: 'macos' | 'windows' | 'linux' }) {
 export function OpenBotHeroSection() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedOs, setSelectedOs] = useState(PLATFORMS[0]);
+  const [isMobile, setIsMobile] = useState(false);
   const [beamPos, setBeamPos] = useState(0.76);
   const previewRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent.toLowerCase() : '';
+    setIsMobile(/iphone|ipad|ipod|android/.test(ua));
     if (ua.includes('win')) setSelectedOs(PLATFORMS[1]);
-    else if (ua.includes('mac')) setSelectedOs(PLATFORMS[2]);
-    else setSelectedOs(PLATFORMS[0]);
+    else if (ua.includes('mac')) setSelectedOs(PLATFORMS[0]);
+    else setSelectedOs(PLATFORMS[2]);
   }, []);
 
   useEffect(() => {
@@ -131,20 +133,20 @@ export function OpenBotHeroSection() {
         </h1>
 
         <p className="landing-description landing-hero-line" style={{ ['--landing-hero-line' as string]: 2 }}>
-          Speak messy, paste polished. Sub-400ms Groq Whisper, local offline whisper.cpp, Prompt Architect, and stdio MCP in one persistent workspace. Free for personal use.
+          Speak messy, paste polished. Sub-400ms Groq Whisper, 100% on-device TinyASR (75+ languages) &amp; whisper.cpp, Prompt Architect, and stdio MCP in one persistent workspace. Free for personal use.
         </p>
 
         <div className="landing-actions landing-hero-line" style={{ ['--landing-hero-line' as string]: 3 }}>
           <div className="landing-download-selector">
             <div className="landing-download-split">
               <a
-                href={selectedOs.href}
-                target="_blank"
-                rel="noreferrer"
+                href={isMobile ? '#download' : selectedOs.href}
+                target={isMobile ? undefined : '_blank'}
+                rel={isMobile ? undefined : 'noreferrer'}
                 className="landing-download-primary"
               >
                 <Download size={16} />
-                <span>Download for {selectedOs.label}</span>
+                <span>{isMobile ? 'Desktop Downloads' : `Download for ${selectedOs.label}`}</span>
               </a>
               <button
                 type="button"
@@ -651,7 +653,7 @@ export function OpenBotDownloadSection() {
           <div className="ob-eyebrow">DOWNLOAD DICTA v1.4.1</div>
           <h2 className="ob-h2">Download Dicta</h2>
           <p className="ob-lead">
-            Choose your platform. Run Groq Whisper or local whisper.cpp from one lightweight desktop app.
+            Choose your platform. Run Groq Whisper or 100% on-device TinyASR &amp; whisper.cpp from one lightweight desktop app.
           </p>
           <div className="ob-dl-grid">
             {PLATFORMS.map((p) => (
