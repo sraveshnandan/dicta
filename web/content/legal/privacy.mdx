@@ -5,7 +5,7 @@ description: Dicta is local-first, MIT open-source voice dictation software with
 
 *Effective Date: December 29, 2026 | Applies to Dicta Desktop v1.4.0+, CLI, and `dicta mcp`*
 
-> **At a glance:** Dicta has **zero user accounts**, **zero telemetry**, and **zero Dicta-hosted servers**. Your voice either stays 100% offline on your machine (`whisper.cpp`) or travels directly over HTTPS to Groq (`api.groq.com`) using your own personal API key.
+> **At a glance:** Dicta has **zero user accounts**, **zero telemetry**, and **zero Dicta-hosted servers**. Your voice either stays 100% offline on your machine (**TinyASR WebAssembly** or `whisper.cpp`) or travels directly over HTTPS to Groq (`api.groq.com`) using your own personal API key.
 
 ---
 
@@ -30,7 +30,7 @@ Depending on the engine you choose in **Settings**, your voice data either stays
 
 | Processing Mode | Where Audio Goes | Where AI Polish Runs | Network Traffic |
 | :--- | :--- | :--- | :--- |
-| **Offline (`whisper.cpp`)** | Stays in local RAM/CPU/GPU | Optional local `llama.cpp` or deterministic cleanup | Zero network requests (air-gapped) |
+| **Offline (TinyASR Wasm / `whisper.cpp`)** | Stays in local RAM/CPU/GPU | Deterministic local cleanup &amp; punctuation | Zero network requests (air-gapped) |
 | **BYOK Cloud (Groq)** | Direct HTTPS to `api.groq.com` with your key | Direct HTTPS to Groq Chat Completions (or Raw Mode) | Your machine to Groq only; no Dicta proxy |
 
 When using Groq Cloud Mode, your audio and optional style/dictionary prompts are governed by [Groq's Privacy Policy](https://groq.com/privacy-policy/) and the retention settings on your Groq Console account. Dicta does not receive or store copies of those requests.

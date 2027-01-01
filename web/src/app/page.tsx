@@ -12,6 +12,9 @@ const OpenBotMachineSection = dynamic(
 const OpenBotFeaturesSection = dynamic(
   () => import('../components/openbot/LandingSections').then((m) => m.OpenBotFeaturesSection)
 );
+const LocalAiSecuritySection = dynamic(
+  () => import('../components/openbot/LocalAiSecuritySection').then((m) => m.LocalAiSecuritySection)
+);
 const OpenBotDotMatrixSection = dynamic(
   () => import('../components/openbot/DotMatrixShowcase').then((m) => m.OpenBotDotMatrixSection)
 );
@@ -64,6 +67,7 @@ export default function HomePage() {
         <OpenBotHowItWorksSection />
         <OpenBotMachineSection />
         <OpenBotFeaturesSection />
+        <LocalAiSecuritySection />
         <OpenBotDotMatrixSection />
         <OpenBotPricingSection />
         <OpenBotPillarsSection />

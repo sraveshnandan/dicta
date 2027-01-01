@@ -29,5 +29,5 @@ Dicta separates OS privileges, UI rendering, and coding-agent integration across
 All local state lives in your OS application data directory (open it anytime via **Settings -> Open Data Folder**, or `app:openDataDir`):
 
 - `state.json`: Settings, encrypted API keys (`safeStorage`), custom dictionary, snippets, style modes, and dictation history (unless Incognito Mode is active).
-- `models/`: Downloaded `whisper.cpp` GGML model weights (`.bin`).
+- `models/`: Downloaded `whisper.cpp` GGML model weights (`.bin`) and `tinyasr/` WebAssembly language packs (`.tzf`).
 - `bin/`: Optional downloaded `whisper-cli` binary.
