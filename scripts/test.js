@@ -517,9 +517,9 @@ test('macOS getCapabilities reflects Accessibility trust state', async () => {
 });
 
 test('Subagent fixes: Wizard offline IPC, Architect parity, Incognito/Offline isolation, and Landing OS detection', () => {
-  const appJs = fs.readFileSync(path.join(rootDir, 'src/renderer/app.js'), 'utf8');
-  const mainJs = fs.readFileSync(path.join(rootDir, 'src/main/main.js'), 'utf8');
-  const landingTsx = fs.readFileSync(path.join(rootDir, 'web/src/components/openbot/LandingSections.tsx'), 'utf8');
+  const appJs = fs.readFileSync(path.join(rootDir, 'src/renderer/app.js'), 'utf8').replace(/\r\n/g, '\n');
+  const mainJs = fs.readFileSync(path.join(rootDir, 'src/main/main.js'), 'utf8').replace(/\r\n/g, '\n');
+  const landingTsx = fs.readFileSync(path.join(rootDir, 'web/src/components/openbot/LandingSections.tsx'), 'utf8').replace(/\r\n/g, '\n');
 
   // Wizard offline setup uses valid preload methods (getTinyAsrStatus + getOfflineStatus) and OS readiness
   assert.equal(appJs.includes('getRecommendedOfflineModels'), false);
