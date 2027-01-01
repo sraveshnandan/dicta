@@ -1,18 +1,32 @@
 ---
 title: Speech Engines & Offline Mode
-description: Sub-400ms Groq Cloud Whisper + AI Polish, automatic 429 retry fallback, and 100% offline whisper.cpp GGML models.
+description: Sub-400ms Groq Cloud Whisper + AI Polish, 100% on-device TinyASR WebAssembly (37 packs / 75+ languages), and local whisper.cpp GGML models.
 ---
 
-Dicta supports both ultra-fast cloud inference via Groq LPUs and 100% offline transcription via `whisper.cpp`.
+Dicta supports ultra-fast cloud inference via Groq LPUs and **two 100% on-device offline AI engines**: **TinyASR (WebAssembly)** for lightweight streaming across 75+ languages, and **`whisper.cpp`** for native GGML execution.
 
 ## Cloud Engine: Groq Whisper + Llama Polish
 
 - **Speech-to-Text**: `whisper-large-v3-turbo` (default) or `whisper-large-v3`.
 - **AI Polish**: Uses your available Groq chat model (e.g. `llama-3.1-8b-instant` or `llama-3.3-70b-versatile`) to remove filler words, fix punctuation/capitalization, resolve mid-sentence backtracking, and apply your active style mode.
 - **Custom Dictionary Biasing**: Your custom terms (framework names, acronyms, teammate names) are injected into the Whisper prompt so technical vocabulary is spelled right on the first pass.
-- **Automatic Retry & Fallback**: `src/main/groq.js` handles transient network errors and HTTP `429` rate limits gracefully, falling back to `whisper.cpp` if offline fallback is enabled.
+- **Automatic Retry & Fallback**: `src/main/groq.js` handles transient network errors and HTTP `429` rate limits gracefully, falling back to your configured offline engine if enabled.
 
-## Offline Engine: `whisper.cpp` (`src/main/offline.js`)
+## On-Device AI Engine: TinyASR (`tinyasr.wasm` · Default Offline)
+
+When you run Dicta without an internet connection, without a Groq API key, or simply want **zero audio bytes to leave your computer**, Dicta runs Telegram's Apache-2.0 **TinyASR** neural speech engine **100% locally inside a WebAssembly Web Worker** (`src/renderer/tinyasr-worker.js`):
+
+- **Full Local AI Pipeline**: Runs neural **Voice Activity Detection (VAD)**, **Streaming Speech Recognition**, and **Automatic Punctuation** directly on your CPU in WebAssembly — zero cloud calls, zero external binaries required.
+- **37 Language Packs (75+ Languages)**: Includes compact ~33 MB packs (such as `en-ru-uk` for English/Russian/Ukrainian, `hi-mr-ur` for Hindi/Marathi/Urdu, `en-es-it-pt`, `zh`, `ja`, `ko`, `ar`, and 30 more). Dicta automatically matches your selected dictation language to the right `.tzf` pack.
+- **Deterministic Offline Polish**: Paired with `deterministicClean()` and your local **Custom Dictionary**, TinyASR cleans fillers, fixes casing/punctuation, and inserts text locally with **0 network requests**.
+
+### Setting Up TinyASR (1 Click)
+
+1. During the **Setup Wizard (Step 2)** or in **Settings -> Offline & Models**, choose **TinyASR (Wasm · 75+ languages)**.
+2. Select your language pack (auto-matched to your active language) and click **Download Pack** (`tinyasr:download`).
+3. Once downloaded (~33 MB), Dicta runs completely air-gapped — no Groq key or external CLI needed.
+
+## Native Offline Engine: `whisper.cpp` (`src/main/offline.js`)
 
 When you are on a plane, behind a strict firewall, or want zero network traffic, Dicta runs transcription locally using `whisper-cli` and GGML models:
 

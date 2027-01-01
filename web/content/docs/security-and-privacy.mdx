@@ -16,7 +16,7 @@ Dicta is designed so your voice audio and API credentials never pass through any
 ## 2. Direct Machine-to-Groq Transport
 
 - In cloud mode, audio is buffered in memory as a `16kHz` mono WAV and sent **directly over HTTPS** from your computer to `api.groq.com` using your own key.
-- In offline mode (`whisper.cpp`), **zero network requests** are made.
+- In offline mode (**TinyASR WebAssembly** or `whisper.cpp`), **zero network requests** are made — neural VAD, speech recognition, punctuation, and deterministic cleanup run strictly inside your local process (`src/renderer/tinyasr-worker.js` or `whisper-cli`).
 
 ## 3. Local History & Word-Level Diffs
 

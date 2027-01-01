@@ -100,7 +100,7 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 - **🔍 History Diff Inspector & Portable Backups:** Compare `Cleaned | Raw | Changes`, 1-click **"Add a word"** to Dictionary, **"Re-run as…"**, and JSON/TXT backup export/import.
 - **📋 Clipboard Restore & Silence Auto-Stop:** Restores your previous clipboard after auto-pasting and supports hands-free **Auto-Stop on Silence** (`1.2s` VAD).
 - **✨ Apple Glass UI & `⌘K` Command Palette:** Frosted glass surfaces, Pikaicons, Light & Dark themes, and responsive layouts down to quarter-screen Windows snap (`360x520`).
-- **📚 Interactive Website & Fumadocs Portal:** Redesigned landing experience (`dicta-orpin.vercel.app`) with a tactile hardware pipeline (`#how-it-works`), interactive 2D canvas dictation console, dot-matrix telemetry showcase, WebGL2 refractive `$0` showcase, Before/After divider wipe, sticky workflow cards, Markdown legal pages (`/privacy`, `/terms`), and a full Fumadocs documentation portal (`/docs`) featuring interactive architecture diagrams, IPC channel maps, and platform matrices.
+- **📚 Interactive Website & Fumadocs Portal:** Redesigned landing experience (`dicta-orpin.vercel.app`) with a tactile hardware pipeline (`#how-it-works` with React Bits `BorderGlow`), **On-Device AI & Zero-Upload Security Bento** (`#local-ai` with Three.js 3D neural core &amp; `SpotlightCard`), interactive 2D canvas dictation console, dot-matrix telemetry showcase, WebGL2 refractive `$0` showcase, Before/After divider wipe, sticky workflow cards, Markdown legal pages (`/privacy`, `/terms`), and a full Fumadocs documentation portal (`/docs`) covering TinyASR Wasm (37 packs / 75+ languages), interactive architecture diagrams, IPC channel maps, and platform matrices.
 
 ---
 

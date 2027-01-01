@@ -23,14 +23,14 @@ const PIPELINE_STAGES = [
     step: '02',
     title: 'Speech-to-Text Engine',
     timing: '~220ms',
-    module: 'src/main/groq.js + src/main/offline.js',
+    module: 'src/main/groq.js + src/main/offline.js + src/renderer/tinyasr-worker.js',
     summary:
-      'Routes audio either to Groq Cloud Whisper Large v3 Turbo over HTTPS using your encrypted BYOK key, or 100% locally to a whisper.cpp GGML binary with automatic offline fallback.',
-    ipc: ['dictation:previewChunk', 'dictation:process', 'offline:status'],
+      'Routes audio either to Groq Cloud Whisper Large v3 Turbo over HTTPS using your encrypted BYOK key, or 100% on-device to TinyASR WebAssembly (37 packs / 75+ languages) or a local whisper.cpp GGML binary.',
+    ipc: ['dictation:previewChunk', 'dictation:process', 'tinyasr:status', 'offline:status'],
     details: [
       'Cloud: whisper-large-v3-turbo with custom dictionary prompt biasing',
-      'Offline: local whisper-cli + GGML models (tiny, base, small, medium)',
-      'Automatic retry & rate-limit (429) handling with fallback',
+      'On-Device TinyASR: local tinyasr.wasm (VAD + ASR + Punctuation, 75+ langs)',
+      'Native Offline: local whisper-cli + GGML models (tiny, base, small, medium)',
     ],
   },
   {

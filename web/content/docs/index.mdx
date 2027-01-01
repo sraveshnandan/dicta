@@ -3,7 +3,7 @@ title: Introduction to Dicta
 description: Lightweight, cross-platform voice dictation, AI cleanup, Prompt Architect, and stdio MCP workspace for Linux, Windows, and macOS.
 ---
 
-Dicta is an open-source (MIT) desktop voice bar and persistent dictation workspace. Press a global shortcut anywhere, speak naturally, and paste clean, properly formatted text directly at your cursor in ~340ms using your own free Groq API key or 100% offline via `whisper.cpp`.
+Dicta is an open-source (MIT) desktop voice bar and persistent dictation workspace. Press a global shortcut anywhere, speak naturally, and paste clean, properly formatted text directly at your cursor in ~340ms using your own free Groq API key, or **100% on-device** with **TinyASR WebAssembly** (75+ languages) and `whisper.cpp`.
 
 <PipelineDiagram />
 
@@ -13,7 +13,7 @@ Dicta is an open-source (MIT) desktop voice bar and persistent dictation workspa
 | --- | --- | --- | --- |
 | **Cost** | $0 | $120–$228/year | **$0 forever** (BYOK Groq or offline) |
 | **Filler-word removal & polish** | No | Yes | **Yes** (live sweeping Glass Pill) |
-| **100% Offline fallback** | Limited | Rare | **Yes** (`whisper.cpp` GGML models) |
+| **100% On-Device AI** | Limited | Rare | **Yes** (TinyASR Wasm · 75+ langs &amp; `whisper.cpp`) |
 | **Prompt Architect & MCP** | No | No | **Yes** (`dicta mcp` stdio server) |
 | **Highlight & Speak rewrites** | No | Partial | **Yes** (in-place voice editing) |
 | **Data ownership** | OS telemetry | Vendor cloud | **100% local** (`safeStorage` + Incognito) |
@@ -22,7 +22,7 @@ Dicta is an open-source (MIT) desktop voice bar and persistent dictation workspa
 
 - **[Quickstart & Setup](/docs/quickstart)**: Install Dicta and configure your free Groq key in under 2 minutes.
 - **[Architecture & Data Flow](/docs/architecture)**: Interactive process, IPC, and audio pipeline diagrams.
-- **[Speech Engines & Offline Mode](/docs/engines-and-offline)**: Groq Whisper Large v3 Turbo, Llama cleanup, and local `whisper.cpp` GGML setup.
+- **[Speech Engines & Offline Mode](/docs/engines-and-offline)**: Groq Whisper Large v3 Turbo, 100% on-device TinyASR WebAssembly (37 packs / 75+ languages), and `whisper.cpp` GGML setup.
 - **[Modes, Highlight & Speak & Snippets](/docs/features-and-commands)**: Live Glass Pill, voice commands, dynamic snippets, dictionary biasing, and meeting notes.
 - **[Prompt Architect & Voice Actions](/docs/prompt-architect-and-actions)**: Structured agent prompts, browser tab matching, Markdown appends, and HTTP webhooks.
 - **[MCP Server & CLI](/docs/mcp-and-cli)**: Connect Claude Code, Cursor, or T3 Code to your voice context.

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Sparkles, CornerDownLeft } from 'lucide-react';
+import { DictaMark } from '../Navbar';
+import BorderGlow from '../reactbits/BorderGlow';
 import { ScrollRevealSkel } from './Canvases';
 
 interface StepSpec {
@@ -27,9 +29,9 @@ const STEPS: StepSpec[] = [
     id: 'polish',
     num: '02',
     title: 'Transcribe & Polish',
-    badge: '~340ms · Groq or Local',
+    badge: '~340ms · Groq or TinyASR',
     description:
-      'Groq Whisper v3 Turbo or local whisper.cpp streams words into the Apple Glass Pill, sweeping out spoken fillers ("um", "uh") and applying your Style & Dictionary rules.',
+      'Groq Whisper v3 Turbo or 100% on-device TinyASR Wasm (75+ languages) & whisper.cpp streams words into the Apple Glass Pill, sweeping out spoken fillers ("um", "uh").',
     accentHex: '#b793f7',
   },
   {
@@ -344,7 +346,7 @@ function drawHardwareArchitecture(
 
   // ── MODULE 03: OUTPUT PATCH BAY & APPLE GLASS PILL (Bottom Row) ────────────
   const m3Y = m2Y + m2H + 34;
-  const m3H = Math.max(96, ch - (m3Y - pad) - 16);
+  const m3H = Math.max(82, ch - (m3Y - pad) - 16);
 
   rrect(ctx, innerX, m3Y, innerW, m3H, 14);
   ctx.fillStyle = '#18181d';
@@ -372,7 +374,7 @@ function drawHardwareArchitecture(
   ctx.font = '600 12.5px Inter, system-ui, sans-serif';
   ctx.fillText('Paste at Cursor', innerX + 26, tileY + 22);
   ctx.fillStyle = '#8c8c96';
-  ctx.font = '500 10.5px "JetBrains Mono", ui-monospace, monospace';
+  ctx.font = `500 ${tileW < 185 ? '9.5px' : '10.5px'} "JetBrains Mono", ui-monospace, monospace`;
   ctx.fillText('T3 Code / Slack / Gmail', innerX + 26, tileY + 40);
 
   const tile2X = innerX + 26 + tileW;
@@ -593,7 +595,10 @@ export function OpenBotHowItWorksSection() {
       <ScrollRevealSkel>
         <div className="ob-hiw-grid">
           <div className="ob-hiw-copy">
-            <div className="ob-eyebrow">HOW IT WORKS</div>
+            <div className="ob-eyebrow" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <DictaMark size={18} />
+              HOW IT WORKS
+            </div>
             <h2 id="hiw-title" className="ob-h2">
               Hold. Speak. Done.
             </h2>
@@ -640,11 +645,24 @@ export function OpenBotHowItWorksSection() {
               transform: `perspective(1050px) rotateX(${tilt.x.toFixed(2)}deg) rotateY(${tilt.y.toFixed(2)}deg)`,
             }}
           >
-            <canvas
-              ref={canvasRef}
-              className="ob-hiw-chassis-canvas"
-              aria-label="Interactive Dicta hardware pipeline diagram"
-            />
+            <BorderGlow
+              edgeSensitivity={28}
+              glowColor="260 75 68"
+              backgroundColor="transparent"
+              borderRadius={22}
+              glowRadius={34}
+              glowIntensity={0.75}
+              coneSpread={25}
+              animated
+              colors={['#ff551f', '#b793f7', '#5fd384']}
+              className="ob-hiw-border-glow"
+            >
+              <canvas
+                ref={canvasRef}
+                className="ob-hiw-chassis-canvas"
+                aria-label="Interactive Dicta hardware pipeline diagram"
+              />
+            </BorderGlow>
           </div>
         </div>
       </ScrollRevealSkel>

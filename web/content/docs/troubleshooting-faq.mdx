@@ -6,10 +6,10 @@ description: Answers to every common question about installation, permissions, s
 ## General & Pricing
 
 ### Is Dicta really free?
-Yes. Dicta is 100% open source under the **MIT License**. You bring your own free Groq API key (which includes **28,800 seconds / 8 hours** of Whisper audio per day) or run `whisper.cpp` locally at zero cost.
+Yes. Dicta is 100% open source under the **MIT License**. You bring your own free Groq API key (which includes **28,800 seconds / 8 hours** of Whisper audio per day) or run **TinyASR (Wasm · 75+ languages)** / `whisper.cpp` locally at zero cost.
 
 ### Does Dicta work without an internet connection?
-Yes. Enable **Offline Fallback (`whisper.cpp`)** in **Settings -> Offline & Models**, download a GGML model (such as `ggml-base.en`), and Dicta will transcribe completely offline.
+Yes. Download a **TinyASR** language pack (~33 MB, 37 packs covering 75+ languages) during onboarding or in **Settings -> Offline & Models** (or configure `whisper.cpp` + a GGML model), and Dicta will transcribe 100% on-device with zero network traffic.
 
 ---
 
@@ -32,7 +32,7 @@ Enable **Restore Previous Clipboard** in **Settings -> Paste & Behavior**. Dicta
 ## API, Rate Limits & Updates
 
 ### What happens if I hit a Groq HTTP 429 rate limit?
-`src/main/groq.js` automatically retries with backoff and, if **Offline Fallback (`whisper.cpp`)** is enabled, falls back to your local `whisper.cpp` model so your dictation is never lost.
+`src/main/groq.js` automatically retries with backoff and, if **Offline Fallback** is enabled, falls back to your local **TinyASR** or `whisper.cpp` engine so your dictation is never lost.
 
 ### How do updates work?
 Dicta checks GitHub Releases automatically (`updater:check`, `updater:download`, `updater:install`) and prompts or installs updates cleanly without losing your encrypted key, dictionary, or history.
