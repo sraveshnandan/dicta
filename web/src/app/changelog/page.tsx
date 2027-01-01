@@ -14,7 +14,23 @@ export default function ChangelogPage() {
 
         <div className="doc-card" style={{ marginTop: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-            <span className="hero-pill-badge">v1.4.1 - LATEST</span>
+            <span className="hero-pill-badge">v1.4.2 - LATEST</span>
+            <span className="eyebrow">2027-01-01</span>
+          </div>
+          <h3>TinyASR On-Device Streaming (75+ Languages), Strengthened Onboarding &amp; Platform Fixes</h3>
+          <p style={{ marginBottom: '12px' }}>
+            100% on-device WebAssembly streaming across 37 language packs, zero-blocker onboarding diagnostics, and cross-platform polish.
+          </p>
+          <ul>
+            <li><strong>TinyASR On-Device Streaming (37 Packs / 75+ Languages):</strong> Integrated Telegram&apos;s Apache-2.0 <code>tinyasr.wasm</code> offline streaming engine with 37 language packs, automatic language-to-pack matching, and deterministic offline cleanup fallback.</li>
+            <li><strong>Strengthened Onboarding Wizard:</strong> Added OS auto-paste/permission diagnostics and mic error guidance in Step 1, 37-pack TinyASR setup in Step 2, offline-capable Step 4 practice, and dark-mode step badge contrast fix.</li>
+            <li><strong>Cross-Platform &amp; Privacy Fixes:</strong> Fixed landing OS download detection, Incognito/offline isolation, macOS Accessibility trust checks &amp; <code>⌘</code> keycaps, honest <code>Copied</code> vs <code>Inserted</code> pill status, and Prompt Architect mode parity.</li>
+          </ul>
+        </div>
+
+        <div className="doc-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+            <span className="hero-pill-badge">v1.4.1</span>
             <span className="eyebrow">2026-12-31</span>
           </div>
           <h3>AudioWorklet 16kHz PCM Capture, Cleanup Intensity &amp; Cross-Platform Hold-to-Talk</h3>
@@ -25,8 +41,6 @@ export default function ChangelogPage() {
             <li><strong>AudioWorklet 16kHz PCM Capture &amp; Cleanup Intensity:</strong> Replaced deprecated <code>ScriptProcessorNode</code> with a CSP-safe <code>AudioWorklet</code> 16kHz WAV encoder (fixing the RIFF <code>fmt </code> header), added <strong>Light / Balanced / Rewrite</strong> cleanup intensity controls, deterministic offline cleanup, and disk-persisted failed audio recovery.</li>
             <li><strong>Cross-Platform Hold-to-Talk &amp; Auto-Paste Reliability:</strong> Fixed Hyprland Lua press/release keybinds (<code>hl.bind</code> + <code>release = true</code>) and native <code>hl.dsp.send_shortcut</code> paste, warm Windows PowerShell worker synchronization (<code>READY</code> / <code>ENTER</code> / <code>CTX</code>), comma-safe macOS active window detection, and <code>450ms</code> clipboard-restore safety.</li>
             <li><strong>Notes Markdown Export &amp; Project Term Importer:</strong> Export notes directly as <code>.md</code> and scan local repositories to populate technical Dictionary terms in one click.</li>
-            <li><strong>TinyASR On-Device Streaming (37 Packs / 75+ Languages):</strong> Integrated Telegram&apos;s Apache-2.0 <code>tinyasr.wasm</code> offline streaming engine with 37 language packs, automatic language-to-pack matching, and deterministic offline cleanup fallback.</li>
-            <li><strong>Strengthened Onboarding &amp; Platform Polish:</strong> Added OS auto-paste/permission diagnostics in Step 1, 37-pack TinyASR setup in Step 2, offline-capable Step 4 practice, dark-mode step badge contrast fix, macOS Accessibility trust checks, Incognito/offline isolation, and Architect mode parity.</li>
           </ul>
         </div>
 
