@@ -7,9 +7,17 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.0.0)'
+        description: 'Release tag (e.g. v1.5.0)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.5.0'
+      platform:
+        description: 'Which platforms to build'
+        required: false
+        type: choice
+        default: 'all'
+        options:
+          - all
+          - windows-store
 
 permissions:
   contents: write
@@ -19,6 +27,7 @@ permissions:
 jobs:
   build:
     name: Build ${{ matrix.os }}
+    if: github.event.inputs.platform != 'windows-store' || matrix.os == 'windows-latest'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -51,6 +60,7 @@ jobs:
         run: npm test
 
       - name: Build installer (${{ matrix.script }})
+        if: github.event.inputs.platform != 'windows-store'
         shell: bash
         run: |
           [ -n "${MAYBE_CSC_LINK}" ] && export CSC_LINK="${MAYBE_CSC_LINK}"
@@ -90,7 +100,7 @@ jobs:
 
       - name: Upload Windows artifact for SignPath
         id: upload_win
-        if: matrix.os == 'windows-latest' && vars.SIGNPATH_ENABLED == 'true'
+        if: matrix.os == 'windows-latest' && vars.SIGNPATH_ENABLED == 'true' && github.event.inputs.platform != 'windows-store'
         uses: actions/upload-artifact@v4
         with:
           name: unsigned-windows-installer
@@ -98,7 +108,7 @@ jobs:
           if-no-files-found: error
 
       - name: Generate SHA-256 checksums
-        if: matrix.os != 'windows-latest' || vars.SIGNPATH_ENABLED != 'true'
+        if: github.event.inputs.platform != 'windows-store' && (matrix.os != 'windows-latest' || vars.SIGNPATH_ENABLED != 'true')
         shell: bash
         run: |
           cd dist
@@ -109,7 +119,7 @@ jobs:
           fi
 
       - name: Attest build provenance
-        if: matrix.os != 'windows-latest' || vars.SIGNPATH_ENABLED != 'true'
+        if: github.event.inputs.platform != 'windows-store' && (matrix.os != 'windows-latest' || vars.SIGNPATH_ENABLED != 'true')
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
@@ -119,7 +129,7 @@ jobs:
             dist/*.dmg
 
       - name: Upload release assets
-        if: matrix.os != 'windows-latest' || vars.SIGNPATH_ENABLED != 'true'
+        if: github.event.inputs.platform != 'windows-store' && (matrix.os != 'windows-latest' || vars.SIGNPATH_ENABLED != 'true')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
@@ -139,7 +149,7 @@ jobs:
   sign-windows:
     name: Sign Windows Installer (SignPath)
     needs: build
-    if: vars.SIGNPATH_ENABLED == 'true'
+    if: vars.SIGNPATH_ENABLED == 'true' && github.event.inputs.platform != 'windows-store'
     runs-on: ubuntu-latest
     steps:
       - name: Submit SignPath signing request
