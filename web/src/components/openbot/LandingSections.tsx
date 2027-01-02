@@ -650,7 +650,7 @@ export function OpenBotDownloadSection() {
     <>
       <section id="download" className="landing-section">
         <ScrollRevealSkel>
-          <div className="ob-eyebrow">DOWNLOAD DICTA v1.4.2</div>
+          <div className="ob-eyebrow">DOWNLOAD DICTA v1.5.0</div>
           <h2 className="ob-h2">Download Dicta</h2>
           <p className="ob-lead">
             Choose your platform. Run Groq Whisper or 100% on-device TinyASR &amp; whisper.cpp from one lightweight desktop app.
@@ -700,7 +700,7 @@ export function OpenBotDownloadSection() {
               Download Dicta
             </a>
             <Link href="/changelog" className="ob-pill-dark">
-              Changelog v1.4.2
+              Changelog v1.5.0
             </Link>
           </div>
         </div>

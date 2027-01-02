@@ -313,15 +313,11 @@ function buildCleanupSystemPrompt({
   return `${basePrompt}${intensityNote}${dictNote}${appNote}${screenNote}${langNote}${styleNote}${tokenNote}`;
 }
 
-/**
- * Clean up dictated text or execute a voice command using the user's available Groq chat models.
- */
-async function runCleanupLLM({
+function prepareCleanupPromptPayload({
   text,
   mode,
   customPrompt,
   dictTerms,
-  apiKey,
   selectedText,
   isCommand,
   appContext,
@@ -331,22 +327,17 @@ async function runCleanupLLM({
   styleMemory,
   cleanupIntensity
 }) {
-  if (!apiKey) {
-    throw new Error('Missing Groq API key. Add it in Settings.');
-  }
-
-  let systemPrompt;
-  let userContent;
-  const heavy = isCommand || mode === 'email' || mode === 'custom' || mode === 'architect';
-
   if (isCommand) {
-    systemPrompt =
-      'You are Dicta Command Mode. Apply the user\'s spoken instruction to the provided selected text (or generate the requested text if none was selected). Return ONLY the resulting text with no preamble, markdown fences, or explanation.';
-    userContent = selectedText
-      ? `Instruction: ${text}\n\nSelected text:\n${selectedText}`
-      : `Instruction: ${text}`;
-  } else {
-    systemPrompt = buildCleanupSystemPrompt({
+    return {
+      systemPrompt:
+        'You are Dicta Command Mode. Apply the user\'s spoken instruction to the provided selected text (or generate the requested text if none was selected). Return ONLY the resulting text with no preamble, markdown fences, or explanation.',
+      userContent: selectedText
+        ? `Instruction: ${text}\n\nSelected text:\n${selectedText}`
+        : `Instruction: ${text}`
+    };
+  }
+  return {
+    systemPrompt: buildCleanupSystemPrompt({
       mode,
       customPrompt,
       dictTerms,
@@ -357,9 +348,22 @@ async function runCleanupLLM({
       codeSwitchPreserve,
       styleMemory,
       cleanupIntensity
-    });
-    userContent = text;
+    }),
+    userContent: text
+  };
+}
+
+/**
+ * Clean up dictated text or execute a voice command using the user's available Groq chat models.
+ */
+async function runCleanupLLM(opts) {
+  const { text, mode, apiKey, isCommand } = opts;
+  if (!apiKey) {
+    throw new Error('Missing Groq API key. Add it in Settings.');
   }
+
+  const heavy = isCommand || mode === 'email' || mode === 'custom' || mode === 'architect';
+  const { systemPrompt, userContent } = prepareCleanupPromptPayload(opts);
 
   const models = await getAvailableChatModels(apiKey, heavy);
 
@@ -460,7 +464,7 @@ async function summarizeNote({ text, apiKey }) {
 
   const models = await getAvailableChatModels(apiKey, true);
   const systemPrompt =
-    'You are Dicta Meeting Notetaker. Convert the raw meeting note into clean Markdown with three concise sections: "## Summary", "## Key Decisions" (omit if none), and "## Action Items" (checkbox bullets "- [ ] ..."). Keep facts exact and concise.';
+    'You are Dicta Meeting Notetaker. Convert the raw meeting note into clean Notion-style Markdown using "## Summary", "## Key Decisions" (omit if none), "## Action Items" (checkbox bullets "- [ ] ..."), and optional "> [!NOTE] ..." callouts or Markdown tables when helpful. Keep facts exact and concise.';
 
   let lastErr = null;
   for (const model of models.slice(0, 4)) {
@@ -559,16 +563,239 @@ function isVoiceEditInstruction(transcript) {
   return /^(?:please\s+)?(?:make\s+(?:this|it)|rewrite|rephrase|paraphrase|summarize|summarise|shorten|condense|expand|fix\s+(?:the\s+)?(?:grammar|spelling|typos?|tone)|correct\s+(?:the\s+)?(?:grammar|spelling)|translate\s+(?:this|it)?\s*(?:to|into)|convert\s+(?:this|it)?\s*(?:to|into)|turn\s+(?:this|it)\s+into|format\s+(?:this|it)?\s*(?:as|into)|polish\s+(?:this|it)|clean\s+this\s+up)\b/i.test(s);
 }
 
+function isLoopbackUrl(rawUrl) {
+  try {
+    const u = new URL(String(rawUrl || '').trim());
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    const h = u.hostname.toLowerCase();
+    return h === '127.0.0.1' || h === 'localhost' || h === '::1' || h === '[::1]';
+  } catch {
+    return false;
+  }
+}
+
+async function listLocalLlmModels(baseUrl = 'http://127.0.0.1:11434') {
+  const cleanBase = String(baseUrl || 'http://127.0.0.1:11434').trim().replace(/\/+$/, '');
+  if (!isLoopbackUrl(cleanBase)) {
+    return { ok: false, models: [], error: 'Local LLM URL must be localhost / 127.0.0.1 for air-gapped safety.' };
+  }
+  try {
+    const r1 = await fetch(`${cleanBase}/api/tags`, { signal: AbortSignal.timeout(4000) });
+    if (r1.ok) {
+      const data = await r1.json();
+      const models = (data?.models || []).map((m) => m?.name).filter(Boolean);
+      return { ok: true, models };
+    }
+    const r2 = await fetch(`${cleanBase}/v1/models`, { signal: AbortSignal.timeout(4000) });
+    if (r2.ok) {
+      const data = await r2.json();
+      const models = (data?.data || []).map((m) => m?.id).filter(Boolean);
+      return { ok: true, models };
+    }
+    return { ok: false, models: [], error: `HTTP ${r1.status} from local LLM server` };
+  } catch (err) {
+    return { ok: false, models: [], error: err.message || 'Local LLM server unreachable' };
+  }
+}
+
+async function runLocalCleanupLLM(opts) {
+  const { baseUrl = 'http://127.0.0.1:11434', model = 'qwen2.5:3b', text } = opts || {};
+  const cleanBase = String(baseUrl || 'http://127.0.0.1:11434').trim().replace(/\/+$/, '');
+  if (!isLoopbackUrl(cleanBase)) {
+    throw new Error('Local LLM URL must be localhost / 127.0.0.1.');
+  }
+  const { systemPrompt, userContent } = prepareCleanupPromptPayload(opts);
+  const res = await fetch(`${cleanBase}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: (model || 'qwen2.5:3b').trim(),
+      temperature: 0.1,
+      max_tokens: Math.min(1024, Math.max(160, userContent.length * 2)),
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userContent }
+      ]
+    }),
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!res.ok) {
+    throw new Error(`Local LLM (${model}) HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  const out = data?.choices?.[0]?.message?.content?.trim();
+  return out || text;
+}
+
+function structureNoteOffline(rawText) {
+  const clean = String(rawText || '').trim();
+  if (!clean) return { title: 'Untitled Note', body: '', engine: 'offline-deterministic' };
+
+  let title = '';
+  let content = clean;
+
+  // Match explicit spoken title cues: "Title: ...", "Note title is ...", "Call this ..."
+  const explicitMatch = clean.match(
+    /^(?:(?:note\s+)?title(?:\s+is)?|heading(?:\s+is)?|call\s+(?:this|it)|subject(?:\s+is)?)\s*[:\-]?\s+([^\n.!?]{2,70})(?:[.!?]+\s*|\n+)([\s\S]*)$/i
+  );
+  if (explicitMatch) {
+    title = explicitMatch[1].trim().replace(/[,:;]+$/, '');
+    content = explicitMatch[2].trim() || clean;
+  }
+
+  const polished = deterministicClean(content);
+  if (!title) {
+    const firstSentence = polished.split(/[.!?\n]+/)[0]?.trim() || polished;
+    const words = firstSentence.split(/\s+/).filter(Boolean).slice(0, 6);
+    title = words.join(' ').replace(/[,:;]+$/, '') || 'Voice Note';
+  }
+  if (title.length > 64) title = `${title.slice(0, 61).trim()}…`;
+
+  const sentences = polished
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const actions = [];
+  const notes = [];
+  for (const s of sentences) {
+    if (/\b(?:need to|should|must|todo|to-do|action item|follow up|remember to|will\s+(?:ship|update|fix|send|create|check|review))\b/i.test(s)) {
+      actions.push(`- [ ] ${s}`);
+    } else {
+      notes.push(`- ${s}`);
+    }
+  }
+
+  const parts = [];
+  if (notes.length) parts.push(`## Summary\n${notes.join('\n')}`);
+  if (actions.length) parts.push(`## Action Items\n${actions.join('\n')}`);
+  const body = parts.length ? parts.join('\n\n') : polished;
+  return { title, body, engine: 'offline-deterministic' };
+}
+
+function normalizeInjectedMarkdown(md) {
+  let out = String(md || '').replace(/\r\n/g, '\n').trim();
+  if (!out.includes('\n') && out.includes('\\n')) {
+    out = out.replace(/\\n/g, '\n');
+  }
+  return out;
+}
+
+function parseStructuredNoteResponse(rawContent, fallbackText) {
+  const txt = String(rawContent || '').trim();
+  if (!txt) return structureNoteOffline(fallbackText);
+  const stripped = txt.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+  const jsonCandidate = stripped.startsWith('{') ? stripped : (stripped.match(/\{[\s\S]*\}/)?.[0] || stripped);
+  try {
+    const parsed = JSON.parse(jsonCandidate);
+    if (parsed && typeof parsed.title === 'string' && typeof parsed.body === 'string' && parsed.body.trim()) {
+      return {
+        title: parsed.title.trim().slice(0, 80) || 'Voice Note',
+        body: normalizeInjectedMarkdown(parsed.body)
+      };
+    }
+  } catch {}
+  const mdTitle = stripped.match(/^#\s+([^\n]+)\n+([\s\S]+)$/);
+  if (mdTitle) {
+    return { title: mdTitle[1].trim().slice(0, 80), body: normalizeInjectedMarkdown(mdTitle[2]) };
+  }
+  const fallback = structureNoteOffline(fallbackText);
+  return { title: fallback.title, body: normalizeInjectedMarkdown(stripped) };
+}
+
+/**
+ * Automatically extract a clean title and structured Markdown body from a spoken voice note.
+ */
+async function structureNote({ text, apiKey, cfg = {} }) {
+  const clean = (text || '').trim();
+  if (!clean) throw new Error('Recording was empty.');
+
+  const systemPrompt =
+    'You are Dicta Auto-Note Architect. Given a raw voice recording, extract a concise, clear title (3-7 words, honouring any explicit title the speaker stated such as "Title: ...") and structure the rest into clean Notion-style Markdown using sections like "## Summary", "## Key Points" (bullets, tables, or "> [!NOTE] ..." callouts when helpful), and "## Action Items" (with "- [ ] ..." checkboxes if any tasks were mentioned). Return ONLY valid JSON with exact keys {"title": "...", "body": "..."} and no extra commentary.';
+
+  const forceLocal = cfg?.engineMode === 'local';
+  if (!forceLocal && apiKey) {
+    try {
+      const models = await getAvailableChatModels(apiKey, true);
+      for (const model of models.slice(0, 4)) {
+        try {
+          const payload = Buffer.from(
+            JSON.stringify({
+              model,
+              temperature: 0.15,
+              max_tokens: 1200,
+              messages: [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: clean }
+              ]
+            }),
+            'utf8'
+          );
+          const res = await httpsRequestWithRetry({
+            method: 'POST',
+            path: '/chat/completions',
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              'Content-Type': 'application/json',
+              'Content-Length': payload.length
+            },
+            body: payload,
+            timeoutMs: 12000
+          });
+          if (res.status >= 200 && res.status < 300) {
+            const data = JSON.parse(res.body);
+            const out = data?.choices?.[0]?.message?.content?.trim();
+            if (out) return { ...parseStructuredNoteResponse(out, clean), engine: 'groq' };
+          }
+        } catch {}
+      }
+    } catch {}
+  }
+
+  if (cfg?.localLlmEnabled) {
+    try {
+      const cleanBase = String(cfg.localLlmUrl || 'http://127.0.0.1:11434').trim().replace(/\/+$/, '');
+      if (isLoopbackUrl(cleanBase)) {
+        const res = await fetch(`${cleanBase}/v1/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: (cfg.localLlmModel || 'qwen2.5:3b').trim(),
+            temperature: 0.15,
+            max_tokens: 1200,
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: clean }
+            ]
+          }),
+          signal: AbortSignal.timeout(14000)
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const out = data?.choices?.[0]?.message?.content?.trim();
+          if (out) return { ...parseStructuredNoteResponse(out, clean), engine: 'local-llm' };
+        }
+      }
+    } catch {}
+  }
+
+  return structureNoteOffline(clean);
+}
+
 module.exports = {
   transcribeAudio,
   translateAudioToEnglish,
   transcribeLongAudio,
   splitWavIntoChunks,
   runCleanupLLM,
+  runLocalCleanupLLM,
+  listLocalLlmModels,
+  isLoopbackUrl,
   buildCleanupSystemPrompt,
   deterministicClean,
   isVoiceEditInstruction,
   summarizeNote,
+  structureNote,
+  structureNoteOffline,
   verifyApiKey,
   prewarmGroqConnection,
   buildMultipartWav,

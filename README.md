@@ -12,7 +12,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.4.2-ff5a3d?style=flat-square" alt="Release v1.4.2" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
+    <a href="https://github.com/sraveshnandan/dicta/releases/latest"><img src="https://img.shields.io/badge/release-v1.5.0-ff5a3d?style=flat-square" alt="Release v1.5.0" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/sraveshnandan/dicta/release.yml?style=flat-square&label=build" alt="Build Status" /></a>&nbsp;<a href="#-platform-support"><img src="https://img.shields.io/badge/platforms-Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-181818?style=flat-square" alt="Platforms" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square" alt="MIT License" /></a>&nbsp;<a href="https://github.com/sraveshnandan/dicta/stargazers"><img src="https://img.shields.io/github/stars/sraveshnandan/dicta?style=flat-square&color=f59e0b" alt="GitHub Stars" /></a>
   </p>
 
   <p>
@@ -67,9 +67,9 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 
 | Platform | Installer / Package | Notes |
 | :--- | :--- | :--- |
-| **Linux (x64)** | `Dicta-1.4.2.AppImage` · `dicta_1.4.2_amd64.deb` | Wayland (**Hyprland** `send_shortcut` + `hl.bind` Hold-to-Talk / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
-| **Windows (x64)** | `Dicta.Setup.1.4.2.exe` | Multi-step NSIS installer, custom install directory &amp; warm Win32 paste |
-| **macOS (Apple Silicon)** | `Dicta-1.4.2-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
+| **Linux (x64)** | `Dicta-1.5.0.AppImage` · `dicta_1.5.0_amd64.deb` | Wayland (**Hyprland** `send_shortcut` + `hl.bind` Hold-to-Talk / `wtype` + `wl-copy`) &amp; X11 (`xdotool`) |
+| **Windows (x64)** | `Dicta.Setup.1.5.0.exe` | Multi-step NSIS installer, custom install directory &amp; warm Win32 paste |
+| **macOS (Apple Silicon)** | `Dicta-1.5.0-arm64.dmg` | Universal Accessibility auto-paste &amp; floating pill HUD |
 
 ---
 
@@ -91,15 +91,18 @@ Grab the latest prebuilt installer for your OS from the **[GitHub Releases](http
 - **📝 Notes Markdown Export & Project Term Importer:** Export any meeting or voice note directly as `.md` and scan a local repository (`package.json` + top-level symbols) to populate your Dictionary in one click.
 
 ### Privacy, Offline & Multilingual
+- **🧭 3-Way Engine Routing Mode (`Auto` | `Groq` | `On-Device`):** Switch seamlessly between automatic online/offline routing, Groq-only cloud mode, or strict 100% on-device TinyASR mode from Home or Settings.
 - **📦 Local-First Setup &amp; 1-Click Offline Engine (75+ Languages):** Skip the Groq API key during onboarding and download **TinyASR** on-device WebAssembly language packs (37 packs covering 75+ languages with live streaming) or install `whisper-cli` + a hardware-matched GGML model (`tiny.en`, `base.en`, `base`, or `small.en`) in one click.
+- **🦙 Local LLM Semantic Polish (Loopback-Only):** Optionally connect Ollama, LM Studio, or `llama.cpp` (`127.0.0.1` / `localhost` enforced) to run AI Cleanup, Prompt Architect, and Auto Voice Note structuring 100% offline.
 - **🗣️ Bilingual Code-Switching & 1-Click Translation:** Preserves mixed-language speech cleanly across 2+ pinned languages or translates speech directly into English via Groq Whisper `/audio/translations`.
 - **🔒 Private by Default (BYOK) & Incognito Mode:** No account, no subscription, and no Dicta proxy server (`28,800s / 8 hours` per day free Groq tier), plus **Incognito Mode** to paste without saving history.
 
 ### Polish, Notes & Desktop UI
+- **✨ 1-Click Auto Voice Note & Notion-Style Notes Canvas:** Speak naturally with **Auto Note** to extract a title and structured Markdown (`## Summary`, `## Action Items` with `- [ ]` tasks), or write manually in the Master-Detail workspace with **`/` Slash Command IntelliSense** (`/h1`, `/todo`, `/code`, `/table`, `/callout`, `/meeting`), dual **View / Edit** modes, interactive task checkboxes, and `.md` export.
 - **📝 Bot-Free AI Meeting Notetaker:** Record microphone + system loopback audio together in **Notes** or drop `.mp3`, `.wav`, `.m4a`, `.webm`, `.ogg`, or `.flac` files for full transcription and AI Summary & Action Items.
-- **🔍 History Diff Inspector & Portable Backups:** Compare `Cleaned | Raw | Changes`, 1-click **"Add a word"** to Dictionary, **"Re-run as…"**, and JSON/TXT backup export/import.
+- **🔍 History Diff Inspector & Portable Backups:** Compare `Cleaned | Raw | Changes`, engine provenance chips (`Groq` vs `On-Device · TinyASR`), 1-click **"Add a word"** to Dictionary, **"Re-run as…"**, and JSON/TXT backup export/import.
 - **📋 Clipboard Restore & Silence Auto-Stop:** Restores your previous clipboard after auto-pasting and supports hands-free **Auto-Stop on Silence** (`1.2s` VAD).
-- **✨ Apple Glass UI & `⌘K` Command Palette:** Frosted glass surfaces, Pikaicons, Light & Dark themes, and responsive layouts down to quarter-screen Windows snap (`360x520`).
+- **✨ Apple Liquid Glass Pill & `⌘K` Command Palette:** Refractive frosted glass pill, Pikaicons, Light & Dark themes, and responsive layouts across fullscreen, split-screen tiling, and compact windows.
 - **📚 Interactive Website & Fumadocs Portal:** Redesigned landing experience (`dicta-orpin.vercel.app`) with a tactile hardware pipeline (`#how-it-works` with React Bits `BorderGlow`), **On-Device AI & Zero-Upload Security Bento** (`#local-ai` with Three.js 3D neural core &amp; `SpotlightCard`), interactive 2D canvas dictation console, dot-matrix telemetry showcase, WebGL2 refractive `$0` showcase, Before/After divider wipe, sticky workflow cards, Markdown legal pages (`/privacy`, `/terms`), and a full Fumadocs documentation portal (`/docs`) covering TinyASR Wasm (37 packs / 75+ languages), interactive architecture diagrams, IPC channel maps, and platform matrices.
 
 ---
@@ -168,6 +171,22 @@ dicta/
 ├── assets/           # App icons & product screenshots
 └── .github/          # CI release workflow, issue templates & PR template
 ```
+
+---
+
+## 🔐 Trusted Release, Checksums & Packaging
+
+Every GitHub release artifact (`.AppImage`, `.deb`, `.exe`, `.dmg`) includes:
+- **SHA-256 Checksums:** Published alongside installers as `SHA256SUMS-<os>.txt`:
+  ```bash
+  sha256sum -c SHA256SUMS-ubuntu-latest.txt
+  ```
+- **GitHub Build Provenance (SLSA):** Attested via `actions/attest-build-provenance@v2` and verifiable with the GitHub CLI:
+  ```bash
+  gh attestation verify <downloaded-installer> --owner sraveshnandan
+  ```
+- **macOS Hardened Runtime & Package Manager Manifests:** Configured via [`scripts/entitlements.mac.plist`](scripts/entitlements.mac.plist) and ready-to-publish manifests in [`scripts/packaging/`](scripts/packaging/) (`PKGBUILD` for AUR, `dicta.rb` for Homebrew Cask, `dicta.winget.yaml` for Winget). Run `npm run verify:release` before tagging a release.
+- **Windows Code Signing (SignPath Foundation):** [`.github/workflows/release.yml`](.github/workflows/release.yml) includes a `sign-windows` job using `signpath/github-action-submit-signing-request@v3`. To activate free OSS signing after [SignPath Foundation](https://about.signpath.io/product/foundation) approval, add repository secrets `SIGNPATH_API_TOKEN` and `SIGNPATH_ORGANIZATION_ID` and set repository variable `SIGNPATH_ENABLED=true` (optional `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_POLICY_SLUG`).
 
 ---
 

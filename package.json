@@ -1,7 +1,7 @@
 {
   "name": "dicta",
   "productName": "Dicta",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "description": "Lightweight cross-platform voice dictation & AI cleanup powered by Groq.",
   "main": "src/main/main.js",
   "bin": {
@@ -17,6 +17,7 @@
     "start": "env -u ELECTRON_RUN_AS_NODE electron .",
     "dev": "node scripts/dev.js",
     "test": "node --test scripts/test.js",
+    "verify:release": "node scripts/verify-release-readiness.js",
     "dist": "electron-builder",
     "dist:linux": "electron-builder --linux AppImage deb --x64",
     "dist:win": "electron-builder --win nsis --x64",
@@ -70,7 +71,11 @@
     },
     "mac": {
       "target": "dmg",
-      "category": "public.app-category.productivity"
+      "category": "public.app-category.productivity",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "scripts/entitlements.mac.plist",
+      "entitlementsInherit": "scripts/entitlements.mac.plist"
     }
   },
   "devDependencies": {

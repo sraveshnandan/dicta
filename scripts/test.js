@@ -588,3 +588,283 @@ test('Phase 1-5 TinyASR: Wasm module exports, 37-pack catalog, lang auto-matchin
   assert.ok(mainJs.includes("ipcMain.handle('tinyasr:loadBuffers'"));
   assert.ok(mainJs.includes('preTranscribedText'));
 });
+
+
+test('Phase 1 TinyASR Visibility: Desktop status pills, History engine chips, and Floating Pill on-device indicator', () => {
+  const mainJs = fs.readFileSync(path.join(rootDir, 'src/main/main.js'), 'utf8').replace(/\r\n/g, '\n');
+  const appJs = fs.readFileSync(path.join(rootDir, 'src/renderer/app.js'), 'utf8').replace(/\r\n/g, '\n');
+  const pillHtml = fs.readFileSync(path.join(rootDir, 'src/renderer/pill.html'), 'utf8').replace(/\r\n/g, '\n');
+  const stylesCss = fs.readFileSync(path.join(rootDir, 'src/renderer/styles.css'), 'utf8').replace(/\r\n/g, '\n');
+
+  // main.js tracks and returns usedEngine on history entries
+  assert.ok(mainJs.includes("let usedEngine = 'groq'"));
+  assert.ok(mainJs.includes("usedEngine = 'tinyasr'"));
+  assert.ok(mainJs.includes("usedEngine = 'whisper'"));
+  assert.ok(mainJs.includes('engine: usedEngine'));
+
+  // app.js refreshes TinyASR readiness and renders ON-DEVICE AI badges + History chips
+  assert.ok(appJs.includes('async function refreshTinyAsrReadiness('));
+  assert.ok(appJs.includes('function getEngineStatusInfo()'));
+  assert.ok(appJs.includes('function formatEngineChip(engine)'));
+  assert.ok(appJs.includes('ON-DEVICE AI · ${tinyAsrPackLabelCache.toUpperCase()}'));
+  assert.ok(appJs.includes('ON-DEVICE · TINYASR'));
+  assert.ok(appJs.includes('Ready (TinyASR Local)'));
+  assert.ok(appJs.includes('formatEngineChip(item.engine)'));
+  assert.ok(appJs.includes('await refreshTinyAsrReadiness({ render: false });'));
+
+  // pill.html renders live and delivered on-device indicators
+  assert.ok(pillHtml.includes("Live · TinyASR (On-Device)"));
+  assert.ok(pillHtml.includes("TINYASR · LOCAL"));
+  assert.ok(pillHtml.includes("ON-DEVICE · "));
+
+  // styles.css defines engine-chip styling
+  assert.ok(stylesCss.includes('.engine-chip {'));
+  assert.ok(stylesCss.includes('.engine-chip.local {'));
+});
+
+
+test('Phase 2 Local LLM Polish: loopback guard, model discovery, offline Prompt Architect & UI wiring', async () => {
+  const { isLoopbackUrl, listLocalLlmModels, runLocalCleanupLLM } = require(path.join(rootDir, 'src/main/groq.js'));
+
+  assert.equal(isLoopbackUrl('http://127.0.0.1:11434'), true);
+  assert.equal(isLoopbackUrl('http://localhost:8080'), true);
+  assert.equal(isLoopbackUrl('http://[::1]:11434'), true);
+  assert.equal(isLoopbackUrl('https://api.openai.com'), false);
+  assert.equal(isLoopbackUrl('http://192.168.1.10:11434'), false);
+  assert.equal(isLoopbackUrl('ftp://127.0.0.1:21'), false);
+
+  const blockedModels = await listLocalLlmModels('https://evil.example.com');
+  assert.equal(blockedModels.ok, false);
+  assert.match(blockedModels.error, /localhost/i);
+
+  await assert.rejects(
+    () => runLocalCleanupLLM({ baseUrl: 'https://evil.example.com', model: 'qwen2.5:3b', text: 'hello' }),
+    /localhost/i
+  );
+
+  const origFetch = global.fetch;
+  try {
+    global.fetch = async (url, init) => {
+      if (String(url).endsWith('/api/tags')) {
+        return { ok: true, status: 200, json: async () => ({ models: [{ name: 'qwen2.5:3b' }, { name: 'llama3.2:3b' }] }) };
+      }
+      if (String(url).endsWith('/v1/chat/completions')) {
+        const body = JSON.parse(init.body);
+        assert.equal(body.model, 'qwen2.5:3b');
+        assert.ok(body.messages[0].content.includes('structured prompt for an AI coding agent'));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ choices: [{ message: { content: 'Goal: Refactor auth retry logic.' } }] })
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    };
+
+    const listed = await listLocalLlmModels('http://127.0.0.1:11434');
+    assert.equal(listed.ok, true);
+    assert.deepEqual(listed.models, ['qwen2.5:3b', 'llama3.2:3b']);
+
+    const polished = await runLocalCleanupLLM({
+      baseUrl: 'http://127.0.0.1:11434',
+      model: 'qwen2.5:3b',
+      text: 'um refactor auth retry logic',
+      mode: 'architect',
+      dictTerms: ['Groq']
+    });
+    assert.equal(polished, 'Goal: Refactor auth retry logic.');
+  } finally {
+    global.fetch = origFetch;
+  }
+
+  const mainJs = fs.readFileSync(path.join(rootDir, 'src/main/main.js'), 'utf8');
+  const preloadJs = fs.readFileSync(path.join(rootDir, 'src/preload/preload.js'), 'utf8');
+  const html = fs.readFileSync(path.join(rootDir, 'src/renderer/index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(rootDir, 'src/renderer/app.js'), 'utf8');
+
+  assert.ok(mainJs.includes("ipcMain.handle('localLlm:models'"));
+  assert.ok(mainJs.includes('runLocalCleanupLLM'));
+  assert.ok(preloadJs.includes('listLocalLlmModels'));
+  assert.ok(html.includes('id="localLlmChk"'));
+  assert.ok(html.includes('id="localLlmUrlInput"'));
+  assert.ok(html.includes('id="localLlmModelSelect"'));
+  assert.ok(html.includes('id="testLocalLlmBtn"'));
+  assert.ok(appJs.includes('window.voxa.listLocalLlmModels'));
+});
+
+
+test('Engine Routing Mode: Auto / Groq / On-Device switch across store, main, index.html, and app.js', () => {
+  const storeJs = fs.readFileSync(path.join(rootDir, 'src/main/store.js'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(rootDir, 'src/main/main.js'), 'utf8');
+  const html = fs.readFileSync(path.join(rootDir, 'src/renderer/index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(rootDir, 'src/renderer/app.js'), 'utf8');
+
+  assert.ok(storeJs.includes("engineMode: 'auto'"));
+  assert.ok(mainJs.includes("const forceLocal = cfg.engineMode === 'local'"));
+  assert.ok(mainJs.includes("const forceGroq = cfg.engineMode === 'groq'"));
+  assert.ok(mainJs.includes("if (!forceGroq && cfg.offlineFallback)"));
+
+  assert.ok(html.includes('id="homeEngineModeSel"'));
+  assert.ok(html.includes('id="settingsEngineModeSel"'));
+  assert.ok(html.includes('id="engSpeechModel"'));
+  assert.ok(html.includes('id="engTier"'));
+
+  assert.ok(appJs.includes("bindEngineModeBtns('homeEngineModeSel')"));
+  assert.ok(appJs.includes("bindEngineModeBtns('settingsEngineModeSel')"));
+  assert.ok(appJs.includes("window.addEventListener('online'"));
+  assert.ok(appJs.includes("window.addEventListener('offline'"));
+});
+
+
+test('Phase 3 Trusted Release & Packaging: macOS entitlements, SHA-256 checksums, provenance, and AUR/Homebrew/Winget manifests', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
+  assert.equal(pkg.build.mac.hardenedRuntime, true);
+  assert.equal(pkg.build.mac.entitlements, 'scripts/entitlements.mac.plist');
+
+  const plist = fs.readFileSync(path.join(rootDir, 'scripts/entitlements.mac.plist'), 'utf8');
+  assert.ok(plist.includes('com.apple.security.device.audio-input'));
+  assert.ok(plist.includes('com.apple.security.cs.allow-unsigned-executable-memory'));
+
+  const wf = fs.readFileSync(path.join(rootDir, '.github/workflows/release.yml'), 'utf8');
+  assert.ok(wf.includes('attestations: write'));
+  assert.ok(wf.includes('actions/attest-build-provenance@v2'));
+  assert.ok(wf.includes('SHA256SUMS-'));
+  assert.ok(wf.includes('APPLE_APP_SPECIFIC_PASSWORD'));
+  assert.ok(wf.includes('signpath/github-action-submit-signing-request@v3'));
+
+  assert.ok(fs.existsSync(path.join(rootDir, 'scripts/packaging/PKGBUILD')));
+  assert.ok(fs.existsSync(path.join(rootDir, 'scripts/packaging/dicta.rb')));
+  assert.ok(fs.existsSync(path.join(rootDir, 'scripts/packaging/dicta.winget.yaml')));
+  assert.ok(fs.existsSync(path.join(rootDir, 'scripts/verify-release-readiness.js')));
+  assert.equal(pkg.scripts['verify:release'], 'node scripts/verify-release-readiness.js');
+});
+
+
+test('Auto Voice Note: explicit title extraction, implicit title, action items, local LLM & UI wiring', async () => {
+  const { structureNote, structureNoteOffline } = require(path.join(rootDir, 'src/main/groq.js'));
+
+  // 1. Explicit spoken title + action item extraction (offline deterministic)
+  const res1 = structureNoteOffline('Title: Q1 Launch Sync. Um we agreed to ship TinyASR on Friday. I need to update the docs.');
+  assert.equal(res1.title, 'Q1 Launch Sync');
+  assert.ok(res1.body.includes('## Summary'));
+  assert.ok(res1.body.includes('## Action Items'));
+  assert.ok(res1.body.includes('- [ ] I need to update the docs.'));
+  assert.equal(res1.engine, 'offline-deterministic');
+
+  // 2. Implicit title when no explicit title cue is spoken
+  const res2 = structureNoteOffline('Refactor the retry loop in groq.js. We should add a unit test for 429 responses.');
+  assert.ok(res2.title.length >= 4);
+  assert.ok(res2.body.includes('## Action Items'));
+
+  // 3. structureNote with local LLM enabled (mocked fetch)
+  const origFetch = global.fetch;
+  try {
+    global.fetch = async (url) => {
+      if (String(url).endsWith('/v1/chat/completions')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            choices: [{ message: { content: '```json\n{"title":"Sprint Planning","body":"## Summary\\n- Shipped v1.4.2"}\n```' } }]
+          })
+        };
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    };
+    const structured = await structureNote({
+      text: 'Title: Sprint Planning. We shipped v1.4.2.',
+      apiKey: '',
+      cfg: { engineMode: 'local', localLlmEnabled: true, localLlmUrl: 'http://127.0.0.1:11434', localLlmModel: 'qwen2.5:3b' }
+    });
+    assert.equal(structured.title, 'Sprint Planning');
+    assert.equal(structured.body, '## Summary\n- Shipped v1.4.2');
+    assert.equal(structured.engine, 'local-llm');
+  } finally {
+    global.fetch = origFetch;
+  }
+
+  // 4. IPC, preload, HTML, and renderer wiring
+  const mainJs = fs.readFileSync(path.join(rootDir, 'src/main/main.js'), 'utf8');
+  const preloadJs = fs.readFileSync(path.join(rootDir, 'src/preload/preload.js'), 'utf8');
+  const html = fs.readFileSync(path.join(rootDir, 'src/renderer/index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(rootDir, 'src/renderer/app.js'), 'utf8');
+
+  assert.ok(mainJs.includes("ipcMain.handle('notes:autoStructure'"));
+  assert.ok(mainJs.includes('skipPaste'));
+  assert.ok(preloadJs.includes('autoStructureNote'));
+  assert.ok(html.includes('id="noteAutoBtn"'));
+  assert.ok(appJs.includes('autoNoteMode'));
+  assert.ok(appJs.includes("bindHoldOrToggleButton($('noteAutoBtn'), true, true)"));
+});
+
+
+test('Notes Markdown Viewer & Editor: View/Edit toggle, formatting toolbar, and interactive task checkboxes', () => {
+  const html = fs.readFileSync(path.join(rootDir, 'src/renderer/index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(rootDir, 'src/renderer/app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(rootDir, 'src/renderer/styles.css'), 'utf8');
+
+  assert.ok(html.includes('id="noteViewModeSel"'));
+  assert.ok(html.includes('id="noteMdToolbar"'));
+  assert.ok(html.includes('id="noteMarkdownView"'));
+  assert.ok(appJs.includes('function renderMarkdownToHtml(md)'));
+  assert.ok(appJs.includes('function setNoteViewMode(mode)'));
+  assert.ok(appJs.includes('data-line-idx'));
+  assert.ok(appJs.includes("setNoteViewMode('view')"));
+  assert.ok(css.includes('.note-md-view {'));
+  assert.ok(css.includes('.note-md-task'));
+});
+
+test('Notes Master-Detail Canvas & Responsive Breakpoints: sidebar search, task pill, doc pane & mobile rules', () => {
+  const html = fs.readFileSync(path.join(rootDir, 'src/renderer/index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(rootDir, 'src/renderer/app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(rootDir, 'src/renderer/styles.css'), 'utf8');
+
+  assert.ok(html.includes('notes-split'));
+  assert.ok(html.includes('id="noteSearchInput"'));
+  assert.ok(html.includes('id="noteDocPane"'));
+  assert.ok(html.includes('id="noteDocMeta"'));
+  assert.ok(html.includes('id="noteDeleteBtn"'));
+  assert.ok(appJs.includes('function updateNoteDocMeta(note)'));
+  assert.ok(appJs.includes('note-task-pill'));
+  assert.ok(appJs.includes("$('noteSearchInput')?.addEventListener('input', renderNotes)"));
+  assert.ok(appJs.includes("$('noteDeleteBtn')?.addEventListener('click'"));
+  assert.ok(css.includes('.notes-split'));
+  assert.ok(css.includes('.notes-sidebar'));
+  assert.ok(css.includes('.note-doc-pane'));
+  assert.ok(css.includes('.note-task-pill'));
+  assert.ok(css.includes('@media (max-width: 900px)'));
+  assert.ok(css.includes('@media (max-width: 640px)'));
+  assert.ok(css.includes('@media (max-width: 480px)'));
+  assert.ok(css.includes('container-name: main;'));
+  assert.ok(css.includes('@container main (max-width: 780px)'));
+  assert.ok(css.includes('@container main (max-width: 580px)'));
+  assert.ok(css.includes('max-width: 1040px;'));
+  assert.ok(css.includes('max-width: 1140px;'));
+  assert.ok(css.includes('grid-template-columns: minmax(0, 1fr);'));
+  assert.ok(css.includes('.hist-title-row'));
+});
+
+test('Notes Slash Command (/) IntelliSense & Full Markdown Editor/Renderer', () => {
+  const html = fs.readFileSync(path.join(rootDir, 'src/renderer/index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(rootDir, 'src/renderer/app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(rootDir, 'src/renderer/styles.css'), 'utf8');
+
+  assert.ok(html.includes('id="noteSlashMenu"'));
+  assert.ok(html.includes('note-slash-hint'));
+  assert.ok(appJs.includes('const NOTE_SLASH_COMMANDS = ['));
+  assert.ok(appJs.includes('function getTextareaCaretCoords('));
+  assert.ok(appJs.includes('function applySlashCommand('));
+  assert.ok(appJs.includes('note-callout'));
+  assert.ok(appJs.includes('<table><thead><tr>'));
+  assert.ok(appJs.includes('<del>$1</del>'));
+  assert.ok(appJs.includes('<hr />'));
+  assert.ok(css.includes('.note-slash-menu {'));
+  assert.ok(css.includes('.note-slash-item {'));
+  assert.ok(css.includes('.note-md-view .note-callout'));
+  assert.ok(css.includes('.note-md-view table'));
+  assert.ok(css.includes('.note-md-view h4'));
+  assert.ok(appJs.includes('^(#{1,4})\\s+(.+)$'));
+  assert.ok(appJs.includes('(?:[-*]|\\d+\\.)\\s+\\[([ xX])\\]'));
+  const groqJs = fs.readFileSync(path.join(rootDir, 'src/main/groq.js'), 'utf8');
+  assert.ok(groqJs.includes('function normalizeInjectedMarkdown('));
+});

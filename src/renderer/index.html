@@ -229,8 +229,13 @@
                   <span class="card-title">Engine</span>
                   <span id="engineBadge" class="status-pill"><span class="dot ok"></span> READY</span>
                 </div>
-                <div class="kv-row"><span class="kv-key">Speech model</span><span class="kv-val">Whisper v3 Turbo</span></div>
-                <div class="kv-row"><span class="kv-key">Tier</span><span class="kv-val">Groq Cloud</span></div>
+                <div class="segmented" id="homeEngineModeSel" style="width:100%;margin-bottom:10px;">
+                  <button type="button" class="seg-btn active" data-emode="auto" style="flex:1;">Auto</button>
+                  <button type="button" class="seg-btn" data-emode="groq" style="flex:1;">Groq</button>
+                  <button type="button" class="seg-btn" data-emode="local" style="flex:1;">On-Device</button>
+                </div>
+                <div class="kv-row"><span class="kv-key">Speech model</span><span class="kv-val" id="engSpeechModel">Whisper v3 Turbo</span></div>
+                <div class="kv-row"><span class="kv-key">Tier</span><span class="kv-val" id="engTier">Groq Cloud</span></div>
                 <div class="kv-row"><span class="kv-key">Cleanup</span><span class="kv-val" id="engCleanup">Balanced · Groq</span></div>
                 <div class="kv-row"><span class="kv-key">Languages</span><span class="kv-val" id="engLangs">Auto · 1 pinned</span></div>
               </div>
@@ -305,69 +310,101 @@
           <div class="page-head">
             <div>
               <h1>Notes</h1>
-              <p class="subtitle">Scratchpad &amp; meeting notes. Dictate directly or type freely.</p>
+              <p class="subtitle">AI scratchpad &amp; meeting notes · Drop audio anywhere on the canvas.</p>
             </div>
             <div class="head-actions">
-              <button id="noteDictateBtn" class="btn primary">
+              <button id="noteAutoBtn" class="btn primary" type="button" title="Record and automatically extract Title &amp; Structured Note">
+                <svg class="pi-icon"><use href="#pi-sparkle-ai-01"></use></svg>
+                Auto Note
+              </button>
+              <button id="noteDictateBtn" class="btn" type="button">
                 <svg class="pi-icon"><use href="#pi-mic-on"></use></svg>
-                Dictate Note
+                Dictate
               </button>
               <button id="noteMeetingBtn" class="btn" type="button" title="Record Mic + System Audio">
                 <svg class="pi-icon"><use href="#pi-speaker-on"></use></svg>
-                Record Meeting
+                Meeting
               </button>
               <button id="noteAudioFileBtn" class="btn" type="button">
                 <svg class="pi-icon"><use href="#pi-upload-up"></use></svg>
-                Transcribe Audio
+                Import
               </button>
-              <button id="newNoteBtn" class="btn">
+              <button id="newNoteBtn" class="btn" type="button">
                 <svg class="pi-icon"><use href="#pi-plus-default"></use></svg>
-                New Note
+                New
               </button>
             </div>
           </div>
 
-          <div id="noteAudioDrop" class="drop-zone">
+          <div id="noteAudioDrop" class="drop-zone hidden">
             <svg class="pi-icon"><use href="#pi-upload-up"></use></svg>
             <span id="noteAudioDropText">Drop an audio or video file here (<code>.mp3</code>, <code>.wav</code>, <code>.m4a</code>, <code>.webm</code>, <code>.ogg</code>) to transcribe into Notes</span>
             <input id="noteAudioInput" type="file" accept="audio/*,video/mp4,video/webm,.mp3,.wav,.m4a,.webm,.ogg,.flac" class="hidden" />
           </div>
 
-          <div class="card">
-            <div class="field">
-              <label for="noteTitleInput">Title</label>
-              <input id="noteTitleInput" type="text" placeholder="Meeting notes, quick ideas…" />
+          <div class="history-split notes-split">
+            <div class="hist-pane notes-sidebar">
+              <div class="input-icon-wrap" style="margin-bottom:8px;">
+                <svg class="pi-icon"><use href="#pi-search-default"></use></svg>
+                <input id="noteSearchInput" type="text" placeholder="Search notes…" />
+              </div>
+              <div id="notesList" class="hist-list-scroll"></div>
             </div>
-            <div class="field">
-              <label for="noteBodyInput">Content</label>
-              <textarea id="noteBodyInput" style="min-height:170px;" placeholder="Start typing or click Dictate Note…"></textarea>
-            </div>
-            <div class="note-actions-bar">
-              <span id="noteStats" class="subtitle" style="margin:0;font-family:var(--mono);font-size:11px;">0 words · 0 chars</span>
-              <div class="head-actions">
-                <button id="noteSummarizeBtn" class="btn">
-                  <svg class="pi-icon"><use href="#pi-sparkle-ai-01"></use></svg>
-                  Summarize &amp; Action Items
-                </button>
-                <button id="copyNoteBtn" class="btn">
-                  <svg class="pi-icon"><use href="#pi-copy-default"></use></svg>
-                  Copy
-                </button>
-                <button id="exportNoteMdBtn" class="btn" type="button">
-                  <svg class="pi-icon"><use href="#pi-download-down"></use></svg>
-                  Export .md
-                </button>
-                <button id="saveNoteBtn" class="btn primary">
-                  <svg class="pi-icon"><use href="#pi-check-tick-circle"></use></svg>
-                  Save Note
-                </button>
+
+            <div class="hist-pane note-doc-pane" id="noteDocPane">
+              <div class="note-doc-head">
+                <div style="flex:1;min-width:0;">
+                  <input id="noteTitleInput" class="note-doc-title" type="text" placeholder="Untitled note…" />
+                  <div id="noteDocMeta" class="note-doc-meta">New note · Ready for Auto Note or Markdown</div>
+                </div>
+                <div class="segmented" id="noteViewModeSel">
+                  <button type="button" class="seg-btn" data-nmode="view">View</button>
+                  <button type="button" class="seg-btn active" data-nmode="edit">Edit</button>
+                </div>
+              </div>
+
+              <div id="noteMdToolbar" class="note-md-toolbar">
+                <button type="button" class="note-md-btn" data-md="h1" title="Heading 1">H1</button>
+                <button type="button" class="note-md-btn" data-md="h2" title="Heading 2">H2</button>
+                <button type="button" class="note-md-btn" data-md="bold" title="Bold (Ctrl+B)"><strong>B</strong></button>
+                <button type="button" class="note-md-btn" data-md="italic" title="Italic (Ctrl+I)"><em>I</em></button>
+                <button type="button" class="note-md-btn" data-md="bullet" title="Bullet list">• List</button>
+                <button type="button" class="note-md-btn" data-md="todo" title="Task checkbox">☑ Task</button>
+                <button type="button" class="note-md-btn" data-md="code" title="Inline code (Ctrl+E)">&lt;/&gt;</button>
+                <span class="note-slash-hint">Type <span class="kbd">/</span> for commands</span>
+              </div>
+
+              <div class="note-doc-body">
+                <textarea id="noteBodyInput" class="note-doc-textarea" placeholder="Write Markdown, or type / for headings, tasks, tables, code…"></textarea>
+                <div id="noteSlashMenu" class="note-slash-menu hidden" role="listbox" aria-label="Markdown slash commands"></div>
+                <div id="noteMarkdownView" class="note-md-view hidden"></div>
+              </div>
+
+              <div class="note-actions-bar">
+                <span id="noteStats" class="subtitle" style="margin:0;font-family:var(--font-mono);font-size:11px;">0 words · 0 chars</span>
+                <div class="head-actions">
+                  <button id="noteSummarizeBtn" class="btn" type="button">
+                    <svg class="pi-icon"><use href="#pi-sparkle-ai-01"></use></svg>
+                    Summarize
+                  </button>
+                  <button id="copyNoteBtn" class="btn" type="button">
+                    <svg class="pi-icon"><use href="#pi-copy-default"></use></svg>
+                    Copy
+                  </button>
+                  <button id="exportNoteMdBtn" class="btn" type="button">
+                    <svg class="pi-icon"><use href="#pi-download-down"></use></svg>
+                    Export .md
+                  </button>
+                  <button id="noteDeleteBtn" class="btn danger icon-only hidden" type="button" title="Delete note">
+                    <svg class="pi-icon"><use href="#pi-trash-default"></use></svg>
+                  </button>
+                  <button id="saveNoteBtn" class="btn primary" type="button">
+                    <svg class="pi-icon"><use href="#pi-check-tick-circle"></use></svg>
+                    Save
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-
-          <div class="card">
-            <div class="card-header"><span class="card-title">Saved Notes</span></div>
-            <div id="notesList"></div>
           </div>
         </section>
 
@@ -777,6 +814,14 @@
                   Offline Engine (TinyASR &amp; whisper.cpp)
                 </span>
               </div>
+              <div class="field" style="margin-bottom:12px;">
+                <label>Routing Mode</label>
+                <div class="segmented" id="settingsEngineModeSel">
+                  <button type="button" class="seg-btn active" data-emode="auto">Auto (Cloud + Offline)</button>
+                  <button type="button" class="seg-btn" data-emode="groq">Groq Only</button>
+                  <button type="button" class="seg-btn" data-emode="local">On-Device Only</button>
+                </div>
+              </div>
               <div class="toggle-row">
                 <div>
                   <strong>Offline Fallback</strong>
@@ -803,6 +848,26 @@
                   </button>
                 </div>
                 <div id="tinyasrStatusTxt" class="subtitle" style="margin:0;"></div>
+              </div>
+              <div class="switch-row" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+                <div class="switch-copy">
+                  <div class="switch-title">Local AI Polish &amp; Architect (Ollama / llama.cpp)</div>
+                  <div class="switch-desc">Use a localhost LLM (127.0.0.1:11434) for full semantic cleanup &amp; Prompt Architect when offline</div>
+                </div>
+                <label class="switch"><input id="localLlmChk" type="checkbox" /><span class="slider"></span></label>
+              </div>
+              <div class="field" style="margin-top:10px;">
+                <label for="localLlmUrlInput">Localhost LLM Endpoint &amp; Model</label>
+                <div class="inline-form" style="margin-bottom:6px;">
+                  <input id="localLlmUrlInput" type="text" placeholder="http://127.0.0.1:11434" />
+                  <select id="localLlmModelSelect">
+                    <option value="qwen2.5:3b">qwen2.5:3b</option>
+                    <option value="llama3.2:3b">llama3.2:3b</option>
+                    <option value="gemma2:2b">gemma2:2b</option>
+                  </select>
+                  <button id="testLocalLlmBtn" type="button" class="btn">Detect Models</button>
+                </div>
+                <div id="localLlmStatusTxt" class="subtitle" style="margin:0;"></div>
               </div>
               <div class="field" style="margin-top:12px;">
                 <label for="whisperCliPathInput">whisper.cpp CLI Binary</label>

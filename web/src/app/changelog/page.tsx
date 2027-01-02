@@ -14,7 +14,24 @@ export default function ChangelogPage() {
 
         <div className="doc-card" style={{ marginTop: '24px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
-            <span className="hero-pill-badge">v1.4.2 - LATEST</span>
+            <span className="hero-pill-badge">v1.5.0 - LATEST</span>
+            <span className="eyebrow">2027-01-02</span>
+          </div>
+          <h3>Apple Liquid Glass Pill, 3-Way Engine Routing, Local LLM Polish &amp; Notion-Style Notes</h3>
+          <p style={{ marginBottom: '12px' }}>
+            Full on-device AI transparency, local LLM semantic cleanup, 1-click Auto Voice Notes with Notion-style Markdown &amp; slash commands, responsive container-query UI, and trusted release verification.
+          </p>
+          <ul>
+            <li><strong>TinyASR Provenance &amp; Apple Liquid Glass Pill:</strong> Added <code>ON-DEVICE · TINYASR</code> / <code>GROQ</code> provenance chips in History, live on-device badge in the refractive Apple Liquid Glass floating pill, and a 3-way <strong>Engine Routing Mode</strong> (<code>Auto</code> | <code>Groq</code> | <code>On-Device</code>).</li>
+            <li><strong>Local LLM Semantic Polish:</strong> Connect loopback-enforced Ollama, LM Studio, or <code>llama.cpp</code> (<code>127.0.0.1</code> / <code>localhost</code>) for offline AI Cleanup, Prompt Architect, and Auto Voice Note structuring.</li>
+            <li><strong>1-Click Auto Voice Note &amp; Notion-Style Notes Canvas:</strong> Press <strong>Auto Note</strong> to speak naturally and extract a structured title, summary, and <code>- [ ]</code> action items. Write or edit in a Master-Detail canvas with <strong><code>/</code> Slash Command IntelliSense</strong> (<code>/h1</code>, <code>/todo</code>, <code>/code</code>, <code>/table</code>, <code>/callout</code>, <code>/meeting</code>), dual <strong>View / Edit</strong> modes, interactive checkboxes, and GFM table/callout/nested-list rendering.</li>
+            <li><strong>Window-Adaptive Responsive UI &amp; Trusted Release Pipeline:</strong> Added container-query breakpoints for fullscreen, split-screen tiling, and compact windows, plus macOS Hardened Runtime entitlements, <code>SHA256SUMS</code>, SLSA build provenance (<code>actions/attest-build-provenance@v2</code>), SignPath Windows signing workflow, and AUR/Homebrew/Winget manifests.</li>
+          </ul>
+        </div>
+
+        <div className="doc-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+            <span className="hero-pill-badge">v1.4.2</span>
             <span className="eyebrow">2027-01-01</span>
           </div>
           <h3>TinyASR On-Device Streaming (75+ Languages), Strengthened Onboarding &amp; Platform Fixes</h3>
