@@ -45,10 +45,10 @@ check(
   wf.includes('SHA256SUMS-') && wf.includes('actions/attest-build-provenance@v2')
 );
 check(
-  'release.yml passes signing/notarization secrets',
+  'release.yml passes signing/notarization secrets safely (no empty CSC_LINK env footgun)',
   ['CSC_LINK', 'WIN_CSC_LINK', 'APPLE_ID', 'APPLE_APP_SPECIFIC_PASSWORD', 'APPLE_TEAM_ID'].every((s) =>
     wf.includes(s)
-  )
+  ) && !/^\s+CSC_LINK:\s*\$\{\{\s*secrets\.CSC_LINK\s*\}\}/m.test(wf)
 );
 
 // 3. Packaging Manifests Match package.json Version
