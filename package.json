@@ -58,6 +58,7 @@
       "icon": "assets/icon.ico"
     },
     "appx": {
+      "artifactName": "Dicta-${version}.${ext}",
       "applicationId": "DictaVoiceDictation",
       "identityName": "SraveshNandan.DictaVoiceDictation",
       "publisher": "CN=C97B1F01-67E1-4BAA-9CF3-553918FC56C8",
