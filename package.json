@@ -2,7 +2,7 @@
   "name": "dicta",
   "productName": "Dicta",
   "version": "1.5.0",
-  "description": "Lightweight cross-platform voice dictation & AI cleanup powered by Groq.",
+  "description": "Lightweight cross-platform voice dictation and AI cleanup powered by Groq.",
   "main": "src/main/main.js",
   "bin": {
     "dicta": "bin/dicta-cli.js"

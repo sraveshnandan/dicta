@@ -34,10 +34,12 @@ check(
 );
 
 check(
-  'package.json build.appx configures Microsoft Store Product Identity',
+  'package.json build.appx configures Microsoft Store Product Identity (XML-safe)',
   pkg.build?.appx?.identityName === 'SraveshNandan.DictaVoiceDictation' &&
     pkg.build?.appx?.publisher === 'CN=C97B1F01-67E1-4BAA-9CF3-553918FC56C8' &&
-    pkg.build?.appx?.publisherDisplayName === 'Sravesh Nandan'
+    pkg.build?.appx?.publisherDisplayName === 'Sravesh Nandan' &&
+    ![pkg.description, pkg.productName, pkg.build?.appx?.displayName, pkg.build?.appx?.publisherDisplayName]
+      .some((v) => /[&<>]/.test(String(v || '')))
 );
 
 // 2. GitHub Actions Release Workflow (Checksums + Provenance + Signing)
