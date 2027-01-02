@@ -1,0 +1,22 @@
+# Maintainer: Sravesh Nandan <https://github.com/sraveshnandan>
+pkgname=dicta-bin
+pkgver=1.5.0
+pkgrel=1
+pkgdesc="Lightweight open-source voice dictation & AI cleanup (Groq Whisper + 100% on-device TinyASR Wasm)"
+arch=('x86_64')
+url="https://github.com/sraveshnandan/dicta"
+license=('MIT')
+depends=('alsa-lib' 'gtk3' 'libnotify' 'nss' 'libxss' 'libxtst' 'xdg-utils' 'at-spi2-core' 'libsecret')
+optdepends=(
+  'wl-clipboard: clipboard support on Wayland'
+  'wtype: auto-paste on Wayland'
+  'xclip: clipboard support on X11'
+  'xdotool: auto-paste on X11'
+  'ollama: optional local LLM semantic polish'
+)
+source=("https://github.com/sraveshnandan/dicta/releases/download/v${pkgver}/dicta_${pkgver}_amd64.deb")
+sha256sums=('SKIP')
+
+package() {
+  bsdtar -xf data.tar.* -C "${pkgdir}/"
+}

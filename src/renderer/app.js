@@ -5,6 +5,9 @@ let starting = false;
 let cancelPendingStart = false;
 let processing = false;
 let noteDictateMode = false;
+let autoNoteMode = false;
+let noteViewMode = 'edit';
+let activeNoteId = null;
 
 let audioCtx = null;
 let mediaStream = null;
@@ -407,6 +410,50 @@ let tinyAsrLoadedPack = null;
 let tinyAsrActive = false;
 let tinyAsrStopResolver = null;
 let tinyAsrReadyCache = false;
+let tinyAsrPackLabelCache = 'en-ru-uk';
+
+async function refreshTinyAsrReadiness({ render = true } = {}) {
+  const cfg = state?.cfg;
+  if (!cfg || !window.voxa?.getTinyAsrStatus) return false;
+  const pinned = Array.isArray(cfg.pinnedLangs) ? cfg.pinnedLangs : ['en'];
+  const desiredLang = (cfg.lang || '').trim() || pinned[0] || 'en';
+  try {
+    const s = await window.voxa.getTinyAsrStatus({ packId: cfg.tinyasrPackId, lang: desiredLang });
+    const nextReady = Boolean(s?.ready);
+    const nextLabel = s?.pack?.id || cfg.tinyasrPackId || 'en-ru-uk';
+    const changed = nextReady !== tinyAsrReadyCache || nextLabel !== tinyAsrPackLabelCache;
+    tinyAsrReadyCache = nextReady;
+    tinyAsrPackLabelCache = nextLabel;
+    if (render && changed) renderAll();
+    return nextReady;
+  } catch {
+    return tinyAsrReadyCache;
+  }
+}
+
+function getEngineStatusInfo() {
+  const cfg = state?.cfg || {};
+  const engineMode = cfg.engineMode || 'auto';
+  const hasKey = Boolean(cfg.groqKey || platformInfo.hasEnvKey);
+  const isOnline = typeof navigator !== 'undefined' ? navigator.onLine !== false : true;
+  const allowLocal = Boolean(cfg.offlineFallback || engineMode === 'local');
+  const tinyEnabled = Boolean(allowLocal && (cfg.offlineEngine || 'tinyasr') === 'tinyasr' && tinyAsrReadyCache);
+  const whisperEnabled = Boolean(allowLocal && cfg.whisperModelPath);
+  const hasLocal = tinyEnabled || whisperEnabled;
+  const preferLocal = engineMode === 'local' || (engineMode === 'auto' && (!hasKey || (!isOnline && hasLocal)));
+  const isReady = engineMode === 'local' ? hasLocal : (engineMode === 'groq' ? hasKey : (hasKey || hasLocal));
+  const activeEngine = preferLocal
+    ? (tinyEnabled ? 'tinyasr' : (whisperEnabled ? 'whisper' : 'none'))
+    : (hasKey ? 'groq' : 'none');
+  return { hasKey, isOnline, engineMode, preferLocal, tinyEnabled, whisperEnabled, hasLocal, isReady, activeEngine };
+}
+
+function formatEngineChip(engine) {
+  if (engine === 'tinyasr') return '<span class="engine-chip local">On-Device · TinyASR</span>';
+  if (engine === 'whisper') return '<span class="engine-chip local">Local · whisper.cpp</span>';
+  if (engine === 'groq') return '<span class="engine-chip">Groq</span>';
+  return '';
+}
 
 function downsampleTo16k(float32Chunk, inputRate) {
   if (!inputRate || inputRate === 16000) return new Float32Array(float32Chunk);
@@ -431,6 +478,7 @@ async function ensureTinyAsrWorker(packId) {
           status: 'listening',
           level: 0.25,
           elapsedSec: (performance.now() - recStartTime) / 1000,
+          engine: 'tinyasr',
           liveText: livePreviewText
         });
       } else if (m.type === 'final' && tinyAsrStopResolver) {
@@ -469,22 +517,28 @@ async function ensureTinyAsrWorker(packId) {
   return true;
 }
 
-async function startRecording(forNote = false, withSystemAudio = false) {
+async function startRecording(forNote = false, withSystemAudio = false, autoNote = false) {
   if (recording || starting || processing) return;
   const hasKey = Boolean(state?.cfg?.groqKey || platformInfo.hasEnvKey);
   const pinned = Array.isArray(state?.cfg?.pinnedLangs) ? state.cfg.pinnedLangs : ['en'];
   const desiredLang = (state?.cfg?.lang || '').trim() || pinned[0] || 'en';
+  const engineMode = state?.cfg?.engineMode || 'auto';
+  const isOnline = typeof navigator !== 'undefined' ? navigator.onLine !== false : true;
+  const wantLocal = engineMode === 'local' || (engineMode === 'auto' && (!hasKey || !isOnline));
   let tinyStatus = null;
-  if (!hasKey && state?.cfg?.offlineFallback && (state?.cfg?.offlineEngine || 'tinyasr') === 'tinyasr') {
+  if (wantLocal && (state?.cfg?.offlineFallback || engineMode === 'local') && (state?.cfg?.offlineEngine || 'tinyasr') === 'tinyasr') {
     tinyStatus = await window.voxa.getTinyAsrStatus?.({ packId: state?.cfg?.tinyasrPackId, lang: desiredLang }).catch(() => null);
     tinyAsrReadyCache = Boolean(tinyStatus?.ready);
   }
   const hasTinyAsr = Boolean(tinyStatus?.ready);
-  const hasLocal = Boolean(state?.cfg?.offlineFallback && (state?.cfg?.whisperModelPath || hasTinyAsr));
-  if (!hasKey && !hasLocal) {
-    const missingHint = tinyStatus?.pack
-      ? `Download the "${tinyStatus.pack.label}" TinyASR pack (~${tinyStatus.pack.sizeMB} MB) in Settings -> Offline, or add a Groq key.`
-      : 'Add your Groq API key or enable a local offline model in Settings before dictating.';
+  const hasLocal = Boolean((state?.cfg?.offlineFallback || engineMode === 'local') && (state?.cfg?.whisperModelPath || hasTinyAsr));
+  const canRun = engineMode === 'local' ? hasLocal : (engineMode === 'groq' ? hasKey : (hasKey || hasLocal));
+  if (!canRun) {
+    const missingHint = engineMode === 'groq'
+      ? 'Groq Only mode is active, but no Groq API key is configured. Add one in Settings.'
+      : (tinyStatus?.pack
+        ? `Download the "${tinyStatus.pack.label}" TinyASR pack (~${tinyStatus.pack.sizeMB} MB) in Settings -> Offline, or switch to Groq.`
+        : 'Add your Groq API key or install a local offline model in Settings before dictating.');
     showBanner(missingHint, false, 'Open Settings');
     switchView('settings');
     return;
@@ -493,10 +547,11 @@ async function startRecording(forNote = false, withSystemAudio = false) {
   starting = true;
   cancelPendingStart = false;
   noteDictateMode = forNote;
+  autoNoteMode = Boolean(forNote && autoNote);
   livePreviewText = '';
   tinyAsrActive = false;
-  if (hasKey) window.voxa.prewarm?.();
-  if (!hasKey && hasTinyAsr && tinyStatus?.pack) {
+  if (!wantLocal && hasKey) window.voxa.prewarm?.();
+  if (wantLocal && hasTinyAsr && tinyStatus?.pack) {
     try {
       const packId = tinyStatus.pack.id;
       await ensureTinyAsrWorker(packId);
@@ -512,15 +567,16 @@ async function startRecording(forNote = false, withSystemAudio = false) {
   $('talkBtn').classList.add('recording');
   $('talkLbl').textContent = 'Stop';
   if (forNote) {
-    const btn = withSystemAudio ? $('noteMeetingBtn') : $('noteDictateBtn');
+    const btn = autoNote ? $('noteAutoBtn') : (withSystemAudio ? $('noteMeetingBtn') : $('noteDictateBtn'));
     if (btn) {
-      btn.textContent = withSystemAudio ? 'Stop Meeting' : 'Stop Dictating';
+      btn.textContent = autoNote ? 'Stop & Structure' : (withSystemAudio ? 'Stop Meeting' : 'Stop Dictating');
       btn.style.background = 'var(--accent)';
       btn.style.borderColor = 'var(--accent)';
     }
   }
+  const activePillEngine = tinyAsrActive ? 'tinyasr' : (wantLocal && hasLocal ? 'whisper' : 'groq');
   $('stateLbl').textContent = state?.cfg?.whisperMode ? 'Listening (Whisper Mode)…' : (withSystemAudio ? 'Recording Meeting…' : 'Listening…');
-  window.voxa.setPillState({ visible: true, status: 'listening', level: 0.1, elapsedSec: 0 });
+  window.voxa.setPillState({ visible: true, status: 'listening', level: 0.1, elapsedSec: 0, engine: activePillEngine });
 
   try {
     mediaStream = await getMicStream();
@@ -656,7 +712,8 @@ async function startRecording(forNote = false, withSystemAudio = false) {
       }
       const level = Math.min(1, avgLevel * 2.2);
       const elapsedSec = (now - recStartTime) / 1000;
-      window.voxa.setPillState({ visible: true, status: 'listening', level, elapsedSec, liveText: livePreviewText });
+      const curEngine = tinyAsrActive ? 'tinyasr' : (!(state?.cfg?.groqKey || platformInfo.hasEnvKey) && state?.cfg?.offlineFallback ? 'whisper' : 'groq');
+      window.voxa.setPillState({ visible: true, status: 'listening', level, elapsedSec, engine: curEngine, liveText: livePreviewText });
     }, 90);
 
     if (window.__previewTimerId) clearInterval(window.__previewTimerId);
@@ -711,6 +768,11 @@ function resetMicUI(label = 'Ready') {
   $('noteDictateBtn').textContent = 'Dictate Note';
   $('noteDictateBtn').style.background = '';
   $('noteDictateBtn').style.borderColor = '';
+  if ($('noteAutoBtn')) {
+    $('noteAutoBtn').textContent = 'Auto Note';
+    $('noteAutoBtn').style.background = '';
+    $('noteAutoBtn').style.borderColor = '';
+  }
   if ($('noteMeetingBtn')) {
     $('noteMeetingBtn').textContent = 'Record Meeting';
     $('noteMeetingBtn').style.background = '';
@@ -824,6 +886,16 @@ async function stopRecording() {
   $('noteDictateBtn').textContent = 'Dictate Note';
   $('noteDictateBtn').style.background = '';
   $('noteDictateBtn').style.borderColor = '';
+  if ($('noteAutoBtn')) {
+    $('noteAutoBtn').textContent = 'Auto Note';
+    $('noteAutoBtn').style.background = '';
+    $('noteAutoBtn').style.borderColor = '';
+  }
+  if ($('noteAutoBtn')) {
+    $('noteAutoBtn').textContent = 'Auto Note';
+    $('noteAutoBtn').style.background = '';
+    $('noteAutoBtn').style.borderColor = '';
+  }
   drawIdleWave();
 
   if (preTranscribedText && preTranscribedText.trim() && durationSec >= 0.35) {
@@ -875,20 +947,26 @@ async function processCapturedAudio(audioPayload) {
   $('talkBtn').classList.add('processing');
   $('talkLbl').textContent = 'Writing…';
   $('stateLbl').textContent = 'Writing it down…';
-  window.voxa.setPillState({ visible: true, status: 'transcribing', text: 'Writing it down' });
+  const pendingEngine = preTranscribedText ? 'tinyasr' : (getEngineStatusInfo().activeEngine);
+  window.voxa.setPillState({ visible: true, status: 'transcribing', text: 'Writing it down', engine: pendingEngine });
 
+  const wasAutoNote = autoNoteMode;
+  const wasNoteDictate = noteDictateMode;
   try {
     const res = await window.voxa.processDictation({
       wavBytes,
       filename,
       mimeType,
       durationSec,
-      preTranscribedText
+      preTranscribedText,
+      skipPaste: Boolean(wasAutoNote || wasNoteDictate)
     });
 
     lastFailedAudio = null;
     window.voxa.clearFailedAudio?.().catch(() => {});
     if (res.empty) {
+      noteDictateMode = false;
+      autoNoteMode = false;
       $('stateLbl').textContent = 'No speech detected';
       if (res.reason) log(res.reason);
       window.voxa.setPillState({ visible: false });
@@ -896,7 +974,29 @@ async function processCapturedAudio(audioPayload) {
       state = res.state;
       selectedHistId = res.entry.id;
 
-      if (noteDictateMode) {
+      if (wasAutoNote) {
+        autoNoteMode = false;
+        noteDictateMode = false;
+        $('stateLbl').textContent = 'Structuring note…';
+        window.voxa.setPillState({ visible: true, status: 'tidying', text: 'Structuring note', engine: res.usedEngine || pendingEngine });
+        try {
+          const structured = await window.voxa.autoStructureNote(res.entry.text);
+          const title = (structured?.title || res.entry.text.slice(0, 40)).trim();
+          const body = (structured?.body || res.entry.text).trim();
+          $('noteTitleInput').value = title;
+          $('noteBodyInput').value = body;
+          const note = { id: `${Date.now()}`, ts: Date.now(), title, text: body };
+          activeNoteId = note.id;
+          const nextNotes = [note, ...(state.notes || [])];
+          state = await window.voxa.saveState({ notes: nextNotes });
+          renderNotes();
+          setNoteViewMode('view');
+        } catch (structErr) {
+          log(`Auto-note structure fallback: ${structErr.message}`);
+          $('noteTitleInput').value = res.entry.text.slice(0, 40);
+          $('noteBodyInput').value = res.entry.text;
+        }
+      } else if (wasNoteDictate) {
         const cur = $('noteBodyInput').value;
         $('noteBodyInput').value = cur ? `${cur}\n${res.entry.text}` : res.entry.text;
         noteDictateMode = false;
@@ -910,6 +1010,7 @@ async function processCapturedAudio(audioPayload) {
         visible: true,
         status: 'delivered',
         text: didPaste ? 'Inserted' : 'Copied',
+        engine: res.usedEngine || res.entry?.engine || pendingEngine,
         meta: `${res.entry.words} WORDS`
       });
       setTimeout(() => {
@@ -952,7 +1053,7 @@ async function processCapturedAudio(audioPayload) {
 }
 
 let lastToggleAt = 0;
-function toggleRecording(forNote = false) {
+function toggleRecording(forNote = false, autoNote = false) {
   const now = performance.now();
   if (now - lastToggleAt < 220) return;
   lastToggleAt = now;
@@ -961,7 +1062,7 @@ function toggleRecording(forNote = false) {
     return;
   }
   if (recording) stopRecording();
-  else startRecording(forNote);
+  else startRecording(forNote, false, autoNote);
 }
 
 /* Renderers */
@@ -982,13 +1083,30 @@ function renderHome() {
   $('homeKeys').innerHTML = renderKeycaps(hk);
   $('sideKeys').innerHTML = `<span>Press</span> ${renderKeycaps(hk)}`;
 
-  const hasKey = Boolean(cfg.groqKey || platformInfo.hasEnvKey);
-  const hasLocal = Boolean(cfg.offlineFallback && cfg.whisperModelPath);
-  const isReady = hasKey || hasLocal;
+  const { hasKey, engineMode, preferLocal, tinyEnabled, isReady } = getEngineStatusInfo();
+  const topLabel = !isReady
+    ? 'SETUP NEEDED'
+    : (preferLocal
+      ? (tinyEnabled ? `ON-DEVICE AI · ${tinyAsrPackLabelCache.toUpperCase()}` : 'LOCAL READY')
+      : (engineMode === 'auto' ? 'AUTO · GROQ' : 'GROQ READY'));
+  const badgeLabel = !isReady
+    ? 'SETUP'
+    : (preferLocal
+      ? (tinyEnabled ? 'ON-DEVICE · TINYASR' : 'LOCAL')
+      : (engineMode === 'auto' ? 'AUTO · GROQ' : 'GROQ'));
   $('topStatusPill').className = `status-pill ${isReady ? '' : 'warn'}`;
-  $('topStatusPill').innerHTML = `<span class="dot ${isReady ? 'ok' : 'warn'}"></span> ${hasKey ? 'GROQ READY' : (hasLocal ? 'LOCAL READY' : 'SETUP NEEDED')}`;
+  $('topStatusPill').innerHTML = `<span class="dot ${isReady ? 'ok' : 'warn'}"></span> ${topLabel}`;
   $('engineBadge').className = `status-pill ${isReady ? '' : 'warn'}`;
-  $('engineBadge').innerHTML = `<span class="dot ${isReady ? 'ok' : 'warn'}"></span> ${hasKey ? 'READY' : (hasLocal ? 'LOCAL' : 'SETUP')}`;
+  $('engineBadge').innerHTML = `<span class="dot ${isReady ? 'ok' : 'warn'}"></span> ${badgeLabel}`;
+  if ($('homeEngineModeSel')) {
+    $('homeEngineModeSel').querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.emode === engineMode));
+  }
+  if ($('engSpeechModel')) {
+    $('engSpeechModel').textContent = preferLocal ? (tinyEnabled ? 'TinyASR Wasm' : 'whisper.cpp GGML') : 'Whisper v3 Turbo';
+  }
+  if ($('engTier')) {
+    $('engTier').textContent = preferLocal ? '100% On-Device' : (engineMode === 'auto' ? 'Auto (Groq Cloud)' : 'Groq Cloud');
+  }
 
   const totalWords = hist.reduce((s, h) => s + (h.words || 0), 0);
   const totalSec = hist.reduce((s, h) => s + (h.durationSec || 0), 0);
@@ -1002,9 +1120,16 @@ function renderHome() {
   $('sSaved').textContent = savedFmt;
 
   const modeLabel = (cfg.mode || 'clean').charAt(0).toUpperCase() + (cfg.mode || 'clean').slice(1);
-  $('engCleanup').textContent = (cfg.aiClean !== false && cfg.mode !== 'raw')
-    ? `${modeLabel} · Groq`
-    : 'Raw (off)';
+  if (preferLocal && tinyEnabled) {
+    const polishTag = cfg.localLlmEnabled ? `TinyASR + ${cfg.localLlmModel || 'Local LLM'}` : 'TinyASR (Local)';
+    $('engCleanup').textContent = (cfg.aiClean !== false && cfg.mode !== 'raw')
+      ? `${modeLabel} · ${polishTag}`
+      : 'Raw · TinyASR (Local)';
+  } else {
+    $('engCleanup').textContent = (cfg.aiClean !== false && cfg.mode !== 'raw')
+      ? `${modeLabel} · ${!preferLocal && hasKey ? 'Groq' : (cfg.localLlmEnabled ? (cfg.localLlmModel || 'Local LLM') : 'Local')}`
+      : 'Raw (off)';
+  }
   const pinned = cfg.pinnedLangs || ['en'];
   $('engLangs').textContent = cfg.translateToEnglish
     ? 'Translate → EN'
@@ -1035,7 +1160,7 @@ function renderHome() {
       </div>
       <div class="recent-body">
         <div class="recent-text">${escapeHtml(item.text)}</div>
-        <div class="recent-meta">${escapeHtml(item.appName || item.mode)} · ${escapeHtml(timeAgo(item.ts))} · ${item.words} words</div>
+        <div class="recent-meta">${escapeHtml(item.appName || item.mode)} · ${escapeHtml(timeAgo(item.ts))} · ${item.words} words ${formatEngineChip(item.engine)}</div>
       </div>
       <button class="btn icon-only" title="Copy">
         <svg class="pi-icon"><use href="#pi-copy-default"></use></svg>
@@ -1106,7 +1231,7 @@ function renderHistory() {
     row.className = `hist-item ${item.id === selectedHistId ? 'selected' : ''}`;
     const t = new Date(item.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     row.innerHTML = `
-      <div class="hist-item-meta">${escapeHtml(item.mode)} · ${escapeHtml(t)} · ${item.words} words</div>
+      <div class="hist-item-meta">${escapeHtml(item.mode)} · ${escapeHtml(t)} · ${item.words} words ${formatEngineChip(item.engine)}</div>
       <div class="hist-item-preview">${escapeHtml(item.text)}</div>
     `;
     row.onclick = () => {
@@ -1146,7 +1271,7 @@ function renderHistoryDetail(item) {
   box.innerHTML = `
     <div class="card-header" style="margin-bottom:8px;">
       <div>
-        <div style="font-weight:600;font-size:14px;">${escapeHtml(item.mode)}</div>
+        <div style="font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${escapeHtml(item.mode)} ${formatEngineChip(item.engine)}</div>
         <div class="recent-meta">${escapeHtml(formatDateGroup(item.ts))} ${escapeHtml(t)} · ${item.words} words</div>
       </div>
       <div class="segmented" id="detailTabs">
@@ -1248,33 +1373,260 @@ function renderHistoryDetail(item) {
   };
 }
 
+function formatInlineMarkdown(escapedLine) {
+  return escapedLine
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+    .replace(/(\*\*|__)([^*_]+?)\1/g, '<strong>$2</strong>')
+    .replace(/(\*|_)([^*_]+?)\1/g, '<em>$2</em>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+}
+
+function renderMarkdownToHtml(md) {
+  const raw = String(md || '').replace(/\r\n/g, '\n');
+  if (!raw.trim()) {
+    return '<div class="empty-state" style="padding:28px 12px;">Nothing here yet. Switch to <strong>Edit</strong> (and type <code>/</code> for blocks) or click <strong>Auto Note</strong> to speak a structured note.</div>';
+  }
+  const lines = raw.split('\n');
+  const out = [];
+  let inCode = false;
+  let listType = null;
+  const closeList = () => {
+    if (listType) {
+      out.push(`</${listType}>`);
+      listType = null;
+    }
+  };
+  const parseTableCells = (row) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+  const isTableSep = (row) => /^\s*\|?(\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$/.test(row);
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (/^```/.test(line.trim())) {
+      closeList();
+      if (!inCode) {
+        inCode = true;
+        const lang = line.trim().slice(3).trim();
+        out.push(`<div class="note-code-wrap">${lang ? `<span class="note-code-lang">${escapeHtml(lang)}</span>` : ''}<pre><code>`);
+      } else {
+        inCode = false;
+        out.push('</code></pre></div>');
+      }
+      continue;
+    }
+    if (inCode) {
+      out.push(`${escapeHtml(line)}\n`);
+      continue;
+    }
+    const trimmed = line.trim();
+    if (!trimmed) {
+      closeList();
+      continue;
+    }
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      closeList();
+      out.push('<hr />');
+      continue;
+    }
+    if (trimmed.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      closeList();
+      const headers = parseTableCells(trimmed);
+      out.push('<table><thead><tr>');
+      for (const h of headers) out.push(`<th>${formatInlineMarkdown(escapeHtml(h))}</th>`);
+      out.push('</tr></thead><tbody>');
+      i += 1;
+      while (i + 1 < lines.length && lines[i + 1].trim().includes('|')) {
+        i += 1;
+        const cells = parseTableCells(lines[i]);
+        out.push('<tr>');
+        for (let c = 0; c < headers.length; c += 1) {
+          out.push(`<td>${formatInlineMarkdown(escapeHtml(cells[c] || ''))}</td>`);
+        }
+        out.push('</tr>');
+      }
+      out.push('</tbody></table>');
+      continue;
+    }
+    const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (hMatch) {
+      closeList();
+      const lvl = hMatch[1].length;
+      out.push(`<h${lvl}>${formatInlineMarkdown(escapeHtml(hMatch[2]))}</h${lvl}>`);
+      continue;
+    }
+    const calloutMatch = trimmed.match(/^>\s+\[!(NOTE|TIP|WARNING|IMPORTANT)\]\s*(.*)$/i);
+    if (calloutMatch) {
+      closeList();
+      const kind = calloutMatch[1].toLowerCase();
+      const cls = kind === 'tip' ? ' tip' : kind === 'warning' ? ' warn' : '';
+      const icon = kind === 'warning' ? 'pi-alert-triangle' : kind === 'tip' ? 'pi-sparkle-ai-01' : 'pi-information-circle';
+      const bodyParts = [calloutMatch[2] || calloutMatch[1].toUpperCase()];
+      while (i + 1 < lines.length && lines[i + 1].trim().startsWith('> ')) {
+        i += 1;
+        bodyParts.push(lines[i].trim().slice(2));
+      }
+      out.push(`<div class="note-callout${cls}"><svg class="pi-icon"><use href="#${icon}"></use></svg><div>${formatInlineMarkdown(escapeHtml(bodyParts.join(' ')))}</div></div>`);
+      continue;
+    }
+    if (trimmed.startsWith('> ')) {
+      closeList();
+      out.push(`<blockquote>${formatInlineMarkdown(escapeHtml(trimmed.slice(2)))}</blockquote>`);
+      continue;
+    }
+    const indentSpaces = (line.match(/^(\s*)/)?.[1] || '').length;
+    const indentPx = Math.min(48, Math.floor(indentSpaces / 2) * 18);
+    const taskMatch = trimmed.match(/^(?:[-*]|\d+\.)\s+\[([ xX])\]\s+(.*)$/);
+    if (taskMatch) {
+      if (listType !== 'ul') {
+        closeList();
+        listType = 'ul';
+        out.push('<ul>');
+      }
+      const checked = taskMatch[1].toLowerCase() === 'x';
+      const indentStyle = indentPx ? ` style="margin-left:${indentPx - 16}px;"` : '';
+      out.push(`<li class="note-md-task${checked ? ' done' : ''}"${indentStyle}><input type="checkbox" data-line-idx="${i}" ${checked ? 'checked' : ''} /><span>${formatInlineMarkdown(escapeHtml(taskMatch[2]))}</span></li>`);
+      continue;
+    }
+    const ulMatch = trimmed.match(/^[-*]\s+(.+)$/);
+    if (ulMatch) {
+      if (listType !== 'ul') {
+        closeList();
+        listType = 'ul';
+        out.push('<ul>');
+      }
+      const indentStyle = indentPx ? ` style="margin-left:${indentPx}px;"` : '';
+      out.push(`<li${indentStyle}>${formatInlineMarkdown(escapeHtml(ulMatch[1]))}</li>`);
+      continue;
+    }
+    const olMatch = trimmed.match(/^\d+\.\s+(.+)$/);
+    if (olMatch) {
+      if (listType !== 'ol') {
+        closeList();
+        listType = 'ol';
+        out.push('<ol>');
+      }
+      const indentStyle = indentPx ? ` style="margin-left:${indentPx}px;"` : '';
+      out.push(`<li${indentStyle}>${formatInlineMarkdown(escapeHtml(olMatch[1]))}</li>`);
+      continue;
+    }
+    closeList();
+    out.push(`<p>${formatInlineMarkdown(escapeHtml(trimmed))}</p>`);
+  }
+  closeList();
+  if (inCode) out.push('</code></pre></div>');
+  return out.join('');
+}
+
+function setNoteViewMode(mode) {
+  noteViewMode = mode === 'view' ? 'view' : 'edit';
+  const viewEl = $('noteMarkdownView');
+  const editEl = $('noteBodyInput');
+  const tbEl = $('noteMdToolbar');
+  const selEl = $('noteViewModeSel');
+  $('noteSlashMenu')?.classList.add('hidden');
+  if (selEl) {
+    selEl.querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.nmode === noteViewMode));
+  }
+  if (noteViewMode === 'view') {
+    if (viewEl) {
+      viewEl.innerHTML = renderMarkdownToHtml(editEl ? editEl.value : '');
+      viewEl.classList.remove('hidden');
+    }
+    if (editEl) editEl.classList.add('hidden');
+    if (tbEl) tbEl.classList.add('hidden');
+  } else {
+    if (viewEl) viewEl.classList.add('hidden');
+    if (editEl) editEl.classList.remove('hidden');
+    if (tbEl) tbEl.classList.remove('hidden');
+  }
+}
+
+function updateNoteDocMeta(note) {
+  const titleEl = $('noteTitleInput');
+  const bodyEl = $('noteBodyInput');
+  const metaEl = $('noteDocMeta');
+  const statsEl = $('noteStats');
+  const delBtn = $('noteDeleteBtn');
+  if (delBtn) delBtn.classList.toggle('hidden', !activeNoteId);
+
+  const text = (bodyEl?.value || '').trim();
+  const words = text ? text.split(/\s+/).length : 0;
+  const tasks = text.match(/^\s*[-*]\s+\[([ xX])\]/gm) || [];
+  const doneTasks = tasks.filter((t) => /\[[xX]\]/.test(t)).length;
+
+  if (metaEl) {
+    const parts = [];
+    parts.push(note?.ts ? `Updated ${timeAgo(note.ts)}` : 'New draft');
+    parts.push(`${words} word${words === 1 ? '' : 's'}`);
+    if (tasks.length) parts.push(`${doneTasks}/${tasks.length} tasks`);
+    metaEl.textContent = parts.join(' · ');
+  }
+  if (statsEl) {
+    statsEl.textContent = tasks.length
+      ? `${words} words · ${doneTasks}/${tasks.length} tasks`
+      : `${words} word${words === 1 ? '' : 's'}`;
+  }
+  if (!activeNoteId && titleEl && !titleEl.value && !text && metaEl) {
+    metaEl.textContent = 'New draft · 0 words';
+  }
+}
+
 function renderNotes() {
   const list = $('notesList');
+  if (!list) return;
   const notes = state.notes || [];
-  if (!notes.length) {
-    list.innerHTML = '<div class="empty-state">No saved notes yet.</div>';
+  const query = ($('noteSearchInput')?.value || '').trim().toLowerCase();
+  const filtered = query
+    ? notes.filter((n) => `${n.title || ''} ${n.text || ''}`.toLowerCase().includes(query))
+    : notes;
+
+  const activeNote = notes.find((n) => n.id === activeNoteId) || null;
+  updateNoteDocMeta(activeNote);
+
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty-state">${notes.length ? 'No matching notes.' : 'No saved notes yet.'}</div>`;
     return;
   }
+
   list.innerHTML = '';
-  for (const n of notes) {
-    const row = document.createElement('div');
-    row.className = 'recent-row';
-    row.innerHTML = `
-      <div class="recent-body">
-        <div class="recent-text">${escapeHtml(n.title || 'Untitled note')}</div>
-        <div class="recent-meta">${escapeHtml(timeAgo(n.ts))} · ${escapeHtml((n.text || '').slice(0, 80))}</div>
+  let currentGroup = '';
+  for (const n of filtered) {
+    const grp = formatDateGroup(n.ts || Date.now());
+    if (grp !== currentGroup) {
+      currentGroup = grp;
+      const lbl = document.createElement('div');
+      lbl.className = 'date-lbl';
+      lbl.textContent = grp;
+      list.appendChild(lbl);
+    }
+
+    const bodyText = (n.text || '').trim();
+    const words = bodyText ? bodyText.split(/\s+/).length : 0;
+    const tasks = bodyText.match(/^\s*[-*]\s+\[([ xX])\]/gm) || [];
+    const doneTasks = tasks.filter((t) => /\[[xX]\]/.test(t)).length;
+    const snippet = bodyText.replace(/[#*_`>\-\[\]]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 72);
+
+    const item = document.createElement('div');
+    item.className = `hist-item${n.id === activeNoteId ? ' selected' : ''}`;
+    item.innerHTML = `
+      <div class="hist-title-row">
+        <div class="hist-title">${escapeHtml(n.title || 'Untitled note')}</div>
+        ${tasks.length ? `<span class="note-task-pill">${doneTasks}/${tasks.length}</span>` : ''}
       </div>
-      <button class="btn danger">Delete</button>
+      ${snippet ? `<div class="hist-text">${escapeHtml(snippet)}</div>` : ''}
+      <div class="hist-meta">
+        <span>${escapeHtml(timeAgo(n.ts))}</span>
+        <span>${words}w</span>
+      </div>
     `;
-    row.querySelector('.recent-body').onclick = () => {
+    item.onclick = () => {
+      activeNoteId = n.id;
       $('noteTitleInput').value = n.title || '';
       $('noteBodyInput').value = n.text || '';
-    };
-    row.querySelector('button').onclick = async () => {
-      state = await window.voxa.saveState({ notes: notes.filter((x) => x.id !== n.id) });
+      setNoteViewMode('view');
       renderNotes();
     };
-    list.appendChild(row);
+    list.appendChild(item);
   }
 }
 
@@ -1395,10 +1747,14 @@ function renderAll() {
   const { cfg, dict, snips } = state;
   applyTheme(cfg.theme || 'system');
 
-  const hasKey = Boolean(cfg.groqKey || platformInfo.hasEnvKey);
-  const hasLocal = Boolean(cfg.offlineFallback && cfg.whisperModelPath);
-  $('keyDot').className = `dot ${(hasKey || hasLocal) ? 'ok' : 'warn'}`;
-  $('keyStatus').textContent = hasKey ? 'Ready to dictate' : (hasLocal ? 'Ready (Local)' : 'Setup needed');
+  const { hasKey, preferLocal, tinyEnabled, isReady, engineMode } = getEngineStatusInfo();
+  $('keyDot').className = `dot ${isReady ? 'ok' : 'warn'}`;
+  $('keyStatus').textContent = !isReady
+    ? 'Setup needed'
+    : (preferLocal ? (tinyEnabled ? 'Ready (TinyASR Local)' : 'Ready (Local)') : (engineMode === 'auto' ? 'Ready (Auto · Groq)' : 'Ready to dictate'));
+  if ($('settingsEngineModeSel')) {
+    $('settingsEngineModeSel').querySelectorAll('.seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.emode === engineMode));
+  }
 
   document.querySelectorAll('#modeChips .seg-btn').forEach((c) => {
     c.classList.toggle('active', c.dataset.mode === cfg.mode);
@@ -1426,6 +1782,18 @@ function renderAll() {
   $('showPillChk').checked = cfg.showPill !== false;
   $('notifyChk').checked = cfg.notify !== false;
   if ($('holdToTalkChk')) $('holdToTalkChk').checked = Boolean(cfg.holdToTalk);
+  if ($('localLlmChk')) $('localLlmChk').checked = Boolean(cfg.localLlmEnabled);
+  if ($('localLlmUrlInput')) $('localLlmUrlInput').value = cfg.localLlmUrl || 'http://127.0.0.1:11434';
+  if ($('localLlmModelSelect') && cfg.localLlmModel) {
+    const sel = $('localLlmModelSelect');
+    if (![...sel.options].some((o) => o.value === cfg.localLlmModel)) {
+      const opt = document.createElement('option');
+      opt.value = cfg.localLlmModel;
+      opt.textContent = cfg.localLlmModel;
+      sel.appendChild(opt);
+    }
+    sel.value = cfg.localLlmModel;
+  }
   if ($('cleanupIntensitySelector')) {
     const curInt = cfg.cleanupIntensity || 'balanced';
     document.querySelectorAll('#cleanupIntensitySelector .seg-btn').forEach((b) => {
@@ -1724,6 +2092,7 @@ function renderWizard() {
           state = res.state;
           msg.textContent = `On-device TinyASR (${packId}) installed and enabled ✓`;
           btn.textContent = 'Installed ✓';
+          await refreshTinyAsrReadiness({ render: false });
           renderAll();
         } else {
           msg.textContent = res?.error || 'Download failed. You can retry anytime in Settings -> Offline.';
@@ -1882,6 +2251,7 @@ async function init() {
   if (cmdHint) cmdHint.textContent = platformInfo.platform === 'darwin' ? '⌘K' : 'Ctrl K';
   drawIdleWave();
   await populateMics();
+  await refreshTinyAsrReadiness({ render: false });
   renderAll();
   syncWarmMic();
   renderSystemCaps();
@@ -1955,7 +2325,7 @@ async function init() {
   });
   $('bannerClose').addEventListener('click', hideBanner);
 
-  const bindHoldOrToggleButton = (btn, forNote) => {
+  const bindHoldOrToggleButton = (btn, forNote, autoNote = false) => {
     if (!btn) return;
     let holdActive = false;
     let suppressNextClick = false;
@@ -1966,7 +2336,7 @@ async function init() {
       holdActive = true;
       suppressNextClick = true;
       try { btn.setPointerCapture(e.pointerId); } catch {}
-      startRecording(forNote);
+      startRecording(forNote, false, autoNote);
     });
 
     const releaseHold = () => {
@@ -1983,11 +2353,12 @@ async function init() {
         suppressNextClick = false;
         return;
       }
-      toggleRecording(forNote);
+      toggleRecording(forNote, autoNote);
     });
   };
 
   bindHoldOrToggleButton($('talkBtn'), false);
+  bindHoldOrToggleButton($('noteAutoBtn'), true, true);
   bindHoldOrToggleButton($('noteDictateBtn'), true);
   if ($('noteMeetingBtn')) {
     $('noteMeetingBtn').addEventListener('click', () => {
@@ -2012,9 +2383,302 @@ async function init() {
   $('snipSearch').addEventListener('input', renderAll);
 
   $('newNoteBtn').addEventListener('click', () => {
+    activeNoteId = null;
     $('noteTitleInput').value = '';
     $('noteBodyInput').value = '';
+    setNoteViewMode('edit');
+    renderNotes();
   });
+  $('noteSearchInput')?.addEventListener('input', renderNotes);
+  $('noteBodyInput')?.addEventListener('input', () => {
+    const activeNote = (state.notes || []).find((x) => x.id === activeNoteId) || null;
+    updateNoteDocMeta(activeNote);
+  });
+  $('noteDeleteBtn')?.addEventListener('click', async () => {
+    if (!activeNoteId) return;
+    const notes = state.notes || [];
+    const next = notes.filter((x) => x.id !== activeNoteId);
+    activeNoteId = null;
+    $('noteTitleInput').value = '';
+    $('noteBodyInput').value = '';
+    state = await window.voxa.saveState({ notes: next });
+    setNoteViewMode('edit');
+    renderNotes();
+  });
+  if ($('noteViewModeSel')) {
+    $('noteViewModeSel').querySelectorAll('.seg-btn').forEach((b) => {
+      b.addEventListener('click', () => setNoteViewMode(b.dataset.nmode || 'edit'));
+    });
+  }
+  if ($('noteMdToolbar')) {
+    $('noteMdToolbar').addEventListener('click', (e) => {
+      const btn = e.target.closest('.note-md-btn');
+      const ta = $('noteBodyInput');
+      if (!btn || !ta) return;
+      const kind = btn.dataset.md;
+      const start = ta.selectionStart || 0;
+      const end = ta.selectionEnd || 0;
+      const val = ta.value;
+      const sel = val.slice(start, end);
+      let insert = sel;
+      if (kind === 'h1') insert = `# ${sel || 'Heading'}`;
+      else if (kind === 'h2') insert = `## ${sel || 'Section'}`;
+      else if (kind === 'bold') insert = `**${sel || 'bold'}**`;
+      else if (kind === 'italic') insert = `*${sel || 'italic'}*`;
+      else if (kind === 'bullet') insert = `- ${sel || 'List item'}`;
+      else if (kind === 'todo') insert = `- [ ] ${sel || 'Action item'}`;
+      else if (kind === 'code') insert = `\`${sel || 'code'}\``;
+      ta.value = `${val.slice(0, start)}${insert}${val.slice(end)}`;
+      ta.focus();
+      ta.selectionStart = ta.selectionEnd = start + insert.length;
+      ta.dispatchEvent(new Event('input'));
+    });
+  }
+
+  // Notion-Style Slash Command (/) IntelliSense & Smart Markdown Editor
+  const NOTE_SLASH_COMMANDS = [
+    { id: 'h1', group: 'Basic blocks', icon: 'H1', title: 'Heading 1', desc: 'Large section heading', cmd: '/h1', aliases: ['h1', 'heading1', 'title'], insert: '# ', cursorOffset: 2 },
+    { id: 'h2', group: 'Basic blocks', icon: 'H2', title: 'Heading 2', desc: 'Medium section heading', cmd: '/h2', aliases: ['h2', 'heading2', 'sub'], insert: '## ', cursorOffset: 3 },
+    { id: 'h3', group: 'Basic blocks', icon: 'H3', title: 'Heading 3', desc: 'Small section heading', cmd: '/h3', aliases: ['h3', 'heading3'], insert: '### ', cursorOffset: 4 },
+    { id: 'todo', group: 'Basic blocks', icon: '☑', title: 'To-do list', desc: 'Track tasks with interactive checkboxes', cmd: '/todo', aliases: ['todo', 'task', 'check', 'checkbox'], insert: '- [ ] ', cursorOffset: 6 },
+    { id: 'bullet', group: 'Basic blocks', icon: '•', title: 'Bulleted list', desc: 'Simple unordered bullet list', cmd: '/bullet', aliases: ['bullet', 'list', 'ul'], insert: '- ', cursorOffset: 2 },
+    { id: 'numbered', group: 'Basic blocks', icon: '1.', title: 'Numbered list', desc: 'Ordered step-by-step list', cmd: '/numbered', aliases: ['numbered', 'ol', 'num', '1'], insert: '1. ', cursorOffset: 3 },
+    { id: 'quote', group: 'Basic blocks', icon: '❝', title: 'Quote', desc: 'Highlight a quote or excerpt', cmd: '/quote', aliases: ['quote', 'blockquote'], insert: '> ', cursorOffset: 2 },
+    { id: 'callout', group: 'Basic blocks', icon: '!', title: 'Callout', desc: 'Highlighted note callout block', cmd: '/callout', aliases: ['callout', 'note', 'tip', 'info'], insert: '> [!NOTE] ', cursorOffset: 10 },
+    { id: 'code', group: 'Basic blocks', icon: '</>', title: 'Code block', desc: 'Fenced syntax block', cmd: '/code', aliases: ['code', 'fence', 'snippet'], insert: '```\n\n```', cursorOffset: 4 },
+    { id: 'table', group: 'Basic blocks', icon: '⊞', title: 'Table', desc: '2-column Markdown data table', cmd: '/table', aliases: ['table', 'grid'], insert: '| Column 1 | Column 2 |\n| --- | --- |\n|  |  |', cursorOffset: 44 },
+    { id: 'divider', group: 'Basic blocks', icon: '—', title: 'Divider', desc: 'Visual horizontal separator', cmd: '/divider', aliases: ['divider', 'hr', 'line'], insert: '---\n', cursorOffset: 4 },
+    { id: 'date', group: 'Templates', icon: '◷', title: "Today's date", desc: 'Insert ISO date stamp', cmd: '/date', aliases: ['date', 'today'], getInsert: () => new Date().toISOString().slice(0, 10) },
+    { id: 'meeting', group: 'Templates', icon: '✦', title: 'Meeting notes', desc: 'Agenda, Notes & Action Items template', cmd: '/meeting', aliases: ['meeting', 'sync', 'template'], insert: '## Agenda\n- \n\n## Notes\n- \n\n## Action Items\n- [ ] ', cursorOffset: 12 }
+  ];
+
+  const slashMenu = $('noteSlashMenu');
+  const noteTa = $('noteBodyInput');
+  let slashState = { open: false, start: 0, items: [], activeIdx: 0 };
+
+  function getTextareaCaretCoords(textarea, pos) {
+    const div = document.createElement('div');
+    const cs = getComputedStyle(textarea);
+    const props = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderLeftWidth', 'boxSizing', 'whiteSpace', 'wordWrap'];
+    for (const p of props) div.style[p] = cs[p];
+    div.style.position = 'absolute';
+    div.style.visibility = 'hidden';
+    div.style.width = `${textarea.clientWidth}px`;
+    div.style.whiteSpace = 'pre-wrap';
+    div.textContent = textarea.value.slice(0, pos);
+    const span = document.createElement('span');
+    span.textContent = textarea.value.slice(pos) || '.';
+    div.appendChild(span);
+    document.body.appendChild(div);
+    const top = span.offsetTop - textarea.scrollTop;
+    const left = span.offsetLeft - textarea.scrollLeft;
+    document.body.removeChild(div);
+    return { top, left };
+  }
+
+  function closeSlashMenu() {
+    slashState = { open: false, start: 0, items: [], activeIdx: 0 };
+    if (slashMenu) slashMenu.classList.add('hidden');
+  }
+
+  function applySlashCommand(cmd) {
+    if (!noteTa || !cmd) return;
+    const val = noteTa.value;
+    const caret = noteTa.selectionStart || 0;
+    const text = cmd.getInsert ? cmd.getInsert() : cmd.insert;
+    const nextVal = `${val.slice(0, slashState.start)}${text}${val.slice(caret)}`;
+    const nextPos = slashState.start + (cmd.cursorOffset !== undefined ? cmd.cursorOffset : text.length);
+    noteTa.value = nextVal;
+    noteTa.focus();
+    noteTa.selectionStart = noteTa.selectionEnd = nextPos;
+    closeSlashMenu();
+    noteTa.dispatchEvent(new Event('input'));
+  }
+
+  function renderSlashMenu() {
+    if (!slashMenu) return;
+    if (!slashState.items.length) {
+      slashMenu.innerHTML = '<div class="empty-state" style="padding:12px;font-size:12px;">No matching blocks</div>';
+      return;
+    }
+    slashMenu.innerHTML = '';
+    let lastGroup = '';
+    slashState.items.forEach((cmd, idx) => {
+      if (cmd.group !== lastGroup) {
+        lastGroup = cmd.group;
+        const grp = document.createElement('div');
+        grp.className = 'note-slash-group';
+        grp.textContent = cmd.group;
+        slashMenu.appendChild(grp);
+      }
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `note-slash-item${idx === slashState.activeIdx ? ' active' : ''}`;
+      btn.setAttribute('role', 'option');
+      btn.innerHTML = `
+        <span class="note-slash-icon">${escapeHtml(cmd.icon)}</span>
+        <span class="note-slash-copy">
+          <div class="note-slash-title">${escapeHtml(cmd.title)}</div>
+          <div class="note-slash-desc">${escapeHtml(cmd.desc)}</div>
+        </span>
+        <span class="note-slash-cmd">${escapeHtml(cmd.cmd)}</span>
+      `;
+      btn.onmouseenter = () => {
+        slashState.activeIdx = idx;
+        slashMenu.querySelectorAll('.note-slash-item').forEach((el, i) => el.classList.toggle('active', i === idx));
+      };
+      btn.onmousedown = (e) => {
+        e.preventDefault();
+        applySlashCommand(cmd);
+      };
+      slashMenu.appendChild(btn);
+    });
+    const activeEl = slashMenu.querySelector('.note-slash-item.active');
+    if (activeEl) activeEl.scrollIntoView({ block: 'nearest' });
+  }
+
+  if (noteTa && slashMenu) {
+    noteTa.addEventListener('input', () => {
+      const pos = noteTa.selectionStart || 0;
+      const before = noteTa.value.slice(0, pos);
+      const match = before.match(/(^|[\s\n])\/([a-zA-Z0-9_-]*)$/);
+      if (!match) {
+        closeSlashMenu();
+        return;
+      }
+      const slashStart = pos - match[2].length - 1;
+      const q = match[2].toLowerCase();
+      const filtered = q
+        ? NOTE_SLASH_COMMANDS.filter((c) => c.title.toLowerCase().includes(q) || c.cmd.includes(q) || c.aliases.some((a) => a.includes(q)))
+        : NOTE_SLASH_COMMANDS;
+      slashState = { open: true, start: slashStart, items: filtered, activeIdx: 0 };
+      renderSlashMenu();
+      slashMenu.classList.remove('hidden');
+      const coords = getTextareaCaretCoords(noteTa, slashStart);
+      const maxLeft = Math.max(8, noteTa.clientWidth - 324);
+      slashMenu.style.left = `${Math.min(Math.max(8, coords.left), maxLeft)}px`;
+      const belowTop = coords.top + 24;
+      const menuH = Math.min(280, slashMenu.scrollHeight || 220);
+      slashMenu.style.top = (belowTop + menuH > noteTa.clientHeight && coords.top > menuH)
+        ? `${Math.max(8, coords.top - menuH - 6)}px`
+        : `${Math.min(belowTop, Math.max(8, noteTa.clientHeight - 60))}px`;
+    });
+
+    noteTa.addEventListener('keydown', (e) => {
+      if (slashState.open && slashState.items.length) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          slashState.activeIdx = (slashState.activeIdx + 1) % slashState.items.length;
+          renderSlashMenu();
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          slashState.activeIdx = (slashState.activeIdx - 1 + slashState.items.length) % slashState.items.length;
+          renderSlashMenu();
+          return;
+        }
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          applySlashCommand(slashState.items[slashState.activeIdx]);
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeSlashMenu();
+          return;
+        }
+      }
+
+      // Keyboard formatting shortcuts: Ctrl/Cmd + B / I / E
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'b' || k === 'i' || k === 'e') {
+          e.preventDefault();
+          const wrap = k === 'b' ? '**' : k === 'i' ? '*' : '`';
+          const s = noteTa.selectionStart || 0;
+          const end = noteTa.selectionEnd || 0;
+          const sel = noteTa.value.slice(s, end) || (k === 'b' ? 'bold' : k === 'i' ? 'italic' : 'code');
+          noteTa.value = `${noteTa.value.slice(0, s)}${wrap}${sel}${wrap}${noteTa.value.slice(end)}`;
+          noteTa.selectionStart = s + wrap.length;
+          noteTa.selectionEnd = s + wrap.length + sel.length;
+          noteTa.dispatchEvent(new Event('input'));
+          return;
+        }
+      }
+
+      // Smart Enter continuation for checklists, bullets, and numbered lists
+      if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+        const s = noteTa.selectionStart || 0;
+        const end = noteTa.selectionEnd || 0;
+        if (s !== end) return;
+        const lineStart = noteTa.value.lastIndexOf('\n', s - 1) + 1;
+        const curLine = noteTa.value.slice(lineStart, s);
+        const m = curLine.match(/^(\s*)(- \[[ xX]\] |[-*] |\d+\. )(.*)$/);
+        if (m) {
+          e.preventDefault();
+          const [, indent, prefix, content] = m;
+          if (!content.trim()) {
+            noteTa.value = `${noteTa.value.slice(0, lineStart)}${noteTa.value.slice(s)}`;
+            noteTa.selectionStart = noteTa.selectionEnd = lineStart;
+          } else {
+            const numMatch = prefix.match(/^(\d+)\. $/);
+            const nextPrefix = numMatch ? `${Number(numMatch[1]) + 1}. ` : prefix.replace(/\[[xX]\]/, '[ ]');
+            const insert = `\n${indent}${nextPrefix}`;
+            noteTa.value = `${noteTa.value.slice(0, s)}${insert}${noteTa.value.slice(s)}`;
+            noteTa.selectionStart = noteTa.selectionEnd = s + insert.length;
+          }
+          noteTa.dispatchEvent(new Event('input'));
+          return;
+        }
+      }
+
+      // Tab / Shift+Tab indent on list lines
+      if (e.key === 'Tab') {
+        const s = noteTa.selectionStart || 0;
+        const lineStart = noteTa.value.lastIndexOf('\n', s - 1) + 1;
+        const curLine = noteTa.value.slice(lineStart, s);
+        if (/^\s*([-*]|\d+\.)\s/.test(curLine)) {
+          e.preventDefault();
+          if (e.shiftKey) {
+            if (noteTa.value.slice(lineStart, lineStart + 2) === '  ') {
+              noteTa.value = `${noteTa.value.slice(0, lineStart)}${noteTa.value.slice(lineStart + 2)}`;
+              noteTa.selectionStart = noteTa.selectionEnd = Math.max(lineStart, s - 2);
+            }
+          } else {
+            noteTa.value = `${noteTa.value.slice(0, lineStart)}  ${noteTa.value.slice(lineStart)}`;
+            noteTa.selectionStart = noteTa.selectionEnd = s + 2;
+          }
+          noteTa.dispatchEvent(new Event('input'));
+        }
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (slashState.open && e.target !== noteTa && !slashMenu.contains(e.target)) {
+        closeSlashMenu();
+      }
+    });
+  }
+  if ($('noteMarkdownView')) {
+    $('noteMarkdownView').addEventListener('change', async (e) => {
+      const cb = e.target.closest('input[type="checkbox"][data-line-idx]');
+      if (!cb) return;
+      const idx = Number(cb.dataset.lineIdx);
+      const ta = $('noteBodyInput');
+      const lines = (ta.value || '').split('\n');
+      if (Number.isInteger(idx) && lines[idx] !== undefined) {
+        lines[idx] = lines[idx].replace(/^(\s*[-*]\s+)\[[ xX]\]/, `$1[${cb.checked ? 'x' : ' '}]`);
+        ta.value = lines.join('\n');
+        $('noteMarkdownView').innerHTML = renderMarkdownToHtml(ta.value);
+        if (activeNoteId) {
+          const next = (state.notes || []).map((x) => (x.id === activeNoteId ? { ...x, text: ta.value, ts: Date.now() } : x));
+          state = await window.voxa.saveState({ notes: next });
+          renderNotes();
+        }
+      }
+    });
+  }
   $('copyNoteBtn').addEventListener('click', () => window.voxa.writeClipboard($('noteBodyInput').value));
   $('exportNoteMdBtn')?.addEventListener('click', async () => {
     const body = $('noteBodyInput').value.trim();
@@ -2029,7 +2693,14 @@ async function init() {
     const text = $('noteBodyInput').value.trim();
     if (!text) return;
     const title = $('noteTitleInput').value.trim() || text.slice(0, 40);
-    const next = [{ id: `${Date.now()}`, ts: Date.now(), title, text }, ...(state.notes || [])];
+    let next;
+    if (activeNoteId && (state.notes || []).some((x) => x.id === activeNoteId)) {
+      next = (state.notes || []).map((x) => (x.id === activeNoteId ? { ...x, title, text, ts: Date.now() } : x));
+    } else {
+      const id = `${Date.now()}`;
+      activeNoteId = id;
+      next = [{ id, ts: Date.now(), title, text }, ...(state.notes || [])];
+    }
     state = await window.voxa.saveState({ notes: next });
     renderNotes();
   });
@@ -2045,6 +2716,9 @@ async function init() {
       const res = await window.voxa.summarizeNote(raw);
       if (res?.ok && res.summary) {
         $('noteBodyInput').value = res.summary;
+        if (noteViewMode === 'view') setNoteViewMode('view');
+        const activeNote = (state.notes || []).find((x) => x.id === activeNoteId) || null;
+        updateNoteDocMeta(activeNote);
       }
     } catch (err) {
       showBanner(err.message || 'Could not summarize note.', true);
@@ -2121,15 +2795,42 @@ async function init() {
     });
     dz.addEventListener('dragover', (e) => {
       e.preventDefault();
+      dz.classList.remove('hidden');
       dz.classList.add('drag-over');
     });
-    dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+    dz.addEventListener('dragleave', () => {
+      dz.classList.remove('drag-over');
+      dz.classList.add('hidden');
+    });
     dz.addEventListener('drop', (e) => {
       e.preventDefault();
       dz.classList.remove('drag-over');
+      dz.classList.add('hidden');
       const file = e.dataTransfer?.files?.[0];
       if (file) transcribeAudioFromFile(file);
     });
+    const docPane = $('noteDocPane');
+    if (docPane) {
+      docPane.addEventListener('dragover', (e) => {
+        if (!e.dataTransfer?.types?.includes('Files')) return;
+        e.preventDefault();
+        dz.classList.remove('hidden');
+        dz.classList.add('drag-over');
+      });
+      docPane.addEventListener('dragleave', (e) => {
+        if (e.relatedTarget && docPane.contains(e.relatedTarget)) return;
+        dz.classList.remove('drag-over');
+        dz.classList.add('hidden');
+      });
+      docPane.addEventListener('drop', (e) => {
+        if (!e.dataTransfer?.files?.length) return;
+        e.preventDefault();
+        dz.classList.remove('drag-over');
+        dz.classList.add('hidden');
+        const file = e.dataTransfer.files[0];
+        if (file) transcribeAudioFromFile(file);
+      });
+    }
   }
 
   const CUSTOM_MODE_PRESETS = {
@@ -2479,6 +3180,64 @@ async function init() {
   bindChk('notifyChk', 'notify');
   if ($('holdToTalkChk')) bindChk('holdToTalkChk', 'holdToTalk');
   if ($('offlineFallbackChk')) bindChk('offlineFallbackChk', 'offlineFallback');
+  const bindEngineModeBtns = (selId) => {
+    const el = $(selId);
+    if (!el) return;
+    el.querySelectorAll('.seg-btn').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const nextMode = b.dataset.emode || 'auto';
+        const patch = { engineMode: nextMode };
+        if (nextMode === 'local') patch.offlineFallback = true;
+        state = await window.voxa.saveState({ cfg: patch });
+        await refreshTinyAsrReadiness({ render: false });
+        renderAll();
+      });
+    });
+  };
+  bindEngineModeBtns('homeEngineModeSel');
+  bindEngineModeBtns('settingsEngineModeSel');
+  window.addEventListener('online', () => renderAll());
+  window.addEventListener('offline', () => renderAll());
+  if ($('localLlmChk')) bindChk('localLlmChk', 'localLlmEnabled');
+  if ($('localLlmUrlInput')) {
+    $('localLlmUrlInput').addEventListener('change', async (e) => {
+      state = await window.voxa.saveState({ cfg: { localLlmUrl: e.target.value.trim() || 'http://127.0.0.1:11434' } });
+    });
+  }
+  if ($('localLlmModelSelect')) {
+    $('localLlmModelSelect').addEventListener('change', async (e) => {
+      state = await window.voxa.saveState({ cfg: { localLlmModel: e.target.value } });
+      renderHome();
+    });
+  }
+  if ($('testLocalLlmBtn')) {
+    $('testLocalLlmBtn').addEventListener('click', async () => {
+      const btn = $('testLocalLlmBtn');
+      const txt = $('localLlmStatusTxt');
+      const url = $('localLlmUrlInput')?.value?.trim() || 'http://127.0.0.1:11434';
+      btn.disabled = true;
+      if (txt) txt.textContent = 'Checking localhost LLM server…';
+      try {
+        const res = await window.voxa.listLocalLlmModels(url);
+        if (res?.ok && Array.isArray(res.models) && res.models.length) {
+          const sel = $('localLlmModelSelect');
+          if (sel) {
+            sel.innerHTML = res.models.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+            const chosen = res.models.includes(state?.cfg?.localLlmModel) ? state.cfg.localLlmModel : res.models[0];
+            sel.value = chosen;
+            state = await window.voxa.saveState({ cfg: { localLlmUrl: url, localLlmModel: chosen } });
+          }
+          if (txt) txt.textContent = `Connected ✓ (${res.models.length} local model${res.models.length === 1 ? '' : 's'} detected)`;
+        } else {
+          if (txt) txt.textContent = res?.error || 'No local models found. Start Ollama (ollama serve) or llama-server.';
+        }
+      } catch (err) {
+        if (txt) txt.textContent = err.message || 'Failed to query localhost LLM';
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
   if ($('offlineEngineSel')) {
     const curEng = state?.cfg?.offlineEngine || 'tinyasr';
     $('offlineEngineSel').querySelectorAll('.seg-btn').forEach((b) => {
@@ -2487,6 +3246,7 @@ async function init() {
         $('offlineEngineSel').querySelectorAll('.seg-btn').forEach((x) => x.classList.remove('active'));
         b.classList.add('active');
         state = await window.voxa.saveState({ cfg: { offlineEngine: b.dataset.eng } });
+        refreshTinyAsrReadiness();
       });
     });
   }
@@ -2503,6 +3263,12 @@ async function init() {
         sel.value = state?.cfg?.tinyasrPackId || s.pack?.id || 'en-ru-uk';
       }
       txt.textContent = s.ready ? `TinyASR ready (${s.pack?.label}) · 0ms streaming` : `Pack not downloaded (~${s.pack?.sizeMB || 33.4} MB)`;
+      tinyAsrReadyCache = Boolean(s.ready);
+      tinyAsrPackLabelCache = s.pack?.id || state?.cfg?.tinyasrPackId || 'en-ru-uk';
+      renderHome();
+      const { hasKey, tinyEnabled, isReady } = getEngineStatusInfo();
+      $('keyDot').className = `dot ${isReady ? 'ok' : 'warn'}`;
+      $('keyStatus').textContent = hasKey ? 'Ready to dictate' : (tinyEnabled ? 'Ready (TinyASR Local)' : (isReady ? 'Ready (Local)' : 'Setup needed'));
     } catch {}
   }
   refreshTinyAsrStatus();

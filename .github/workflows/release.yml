@@ -13,6 +13,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   build:
@@ -28,6 +30,9 @@ jobs:
             script: dist:win
           - os: macos-latest
             script: dist:mac
+
+    outputs:
+      win_artifact_id: ${{ steps.upload_win.outputs.artifact-id }}
 
     steps:
       - name: Checkout repository
@@ -49,8 +54,46 @@ jobs:
         run: npm run ${{ matrix.script }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      - name: Upload Windows artifact for SignPath
+        id: upload_win
+        if: matrix.os == 'windows-latest' && vars.SIGNPATH_ENABLED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-windows-installer
+          path: dist/*.exe
+          if-no-files-found: error
+
+      - name: Generate SHA-256 checksums
+        if: matrix.os != 'windows-latest' || vars.SIGNPATH_ENABLED != 'true'
+        shell: bash
+        run: |
+          cd dist
+          shopt -s nullglob
+          files=( *.AppImage *.deb *.exe *.dmg )
+          if [ ${#files[@]} -gt 0 ]; then
+            sha256sum "${files[@]}" > "SHA256SUMS-${{ matrix.os }}.txt"
+          fi
+
+      - name: Attest build provenance
+        if: matrix.os != 'windows-latest' || vars.SIGNPATH_ENABLED != 'true'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.exe
+            dist/*.dmg
 
       - name: Upload release assets
+        if: matrix.os != 'windows-latest' || vars.SIGNPATH_ENABLED != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
@@ -63,5 +106,50 @@ jobs:
             dist/*.dmg
             dist/*.blockmap
             dist/latest*.yml
+            dist/SHA256SUMS-*.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  sign-windows:
+    name: Sign Windows Installer (SignPath)
+    needs: build
+    if: vars.SIGNPATH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Submit SignPath signing request
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'dicta' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ needs.build.outputs.win_artifact_id }}
+          wait-for-completion: true
+          output-artifact-directory: ./signed-win
+
+      - name: Generate SHA-256 checksums (signed Windows)
+        shell: bash
+        run: |
+          cd signed-win
+          shopt -s nullglob
+          files=( *.exe )
+          if [ ${#files[@]} -gt 0 ]; then
+            sha256sum "${files[@]}" > "SHA256SUMS-windows-latest.txt"
+          fi
+
+      - name: Attest build provenance (signed Windows)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: signed-win/*.exe
+
+      - name: Upload signed Windows release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: Dicta ${{ github.event.inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: |
+            signed-win/*.exe
+            signed-win/SHA256SUMS-windows-latest.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

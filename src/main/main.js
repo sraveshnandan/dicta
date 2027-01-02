@@ -28,9 +28,12 @@ const {
   translateAudioToEnglish,
   transcribeLongAudio,
   runCleanupLLM,
+  runLocalCleanupLLM,
+  listLocalLlmModels,
   deterministicClean,
   isVoiceEditInstruction,
   summarizeNote,
+  structureNote,
   verifyApiKey,
   prewarmGroqConnection
 } = require('./groq');
@@ -520,10 +523,29 @@ ipcMain.handle('paste:text', async (_, text) => {
   return pasteTextAtCursor(text);
 });
 
+ipcMain.handle('localLlm:models', async (_, baseUrl) => {
+  return listLocalLlmModels(baseUrl || store.state.cfg?.localLlmUrl);
+});
+
 ipcMain.handle('dictation:practice', async (_, { rawText, mode }) => {
   const apiKey = store.getApiKey();
+  const cfg = store.state.cfg || {};
+  const forceLocal = cfg.engineMode === 'local';
   const dictTerms = (store.state.dict || []).map((d) => d.to).filter(Boolean);
-  if (!apiKey) {
+  if (!apiKey || forceLocal) {
+    if (cfg.localLlmEnabled) {
+      try {
+        const cleaned = await runLocalCleanupLLM({
+          baseUrl: cfg.localLlmUrl,
+          model: cfg.localLlmModel,
+          text: rawText,
+          mode: mode || 'clean',
+          dictTerms,
+          isCommand: false
+        });
+        return { ok: true, rawText, cleaned: applyDictionary(cleaned, store.state.dict), offline: true, localLlm: true };
+      } catch {}
+    }
     const cleaned = applyDictionary(deterministicClean(rawText), store.state.dict);
     return { ok: true, rawText, cleaned, offline: true };
   }
@@ -756,6 +778,15 @@ ipcMain.handle('shell:openExternal', async (_, url) => {
 ipcMain.handle('notes:summarize', async (_, text) => {
   const summary = await summarizeNote({ text, apiKey: store.getApiKey() });
   return { ok: true, summary };
+});
+
+ipcMain.handle('notes:autoStructure', async (_, { text } = {}) => {
+  const res = await structureNote({
+    text,
+    apiKey: store.getApiKey(),
+    cfg: store.state.cfg || {}
+  });
+  return { ok: true, ...res };
 });
 
 ipcMain.handle('notes:transcribeFile', async (_, payload = {}) => {
@@ -1024,7 +1055,7 @@ ipcMain.handle('updater:install', () => {
   }
 });
 
-ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, durationSec, preTranscribedText }) => {
+ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, durationSec, preTranscribedText, skipPaste }) => {
   const t0 = Date.now();
   const hasPreText = typeof preTranscribedText === 'string' && preTranscribedText.trim().length > 0;
   if (!hasPreText && (!wavBytes || wavBytes.byteLength < 1000)) {
@@ -1056,14 +1087,19 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
   // 1. Transcribe (or Translate to English) with Groq Whisper (auto-chunks >20MB WAV) + Offline Fallback
   let rawTranscript = '';
   let usedOffline = false;
+  let usedEngine = 'groq';
   let whisperWarning = null;
   const wavBuf = wavBytes ? Buffer.from(wavBytes) : null;
+  const forceLocal = cfg.engineMode === 'local';
+  const forceGroq = cfg.engineMode === 'groq';
   try {
     if (hasPreText) {
       usedOffline = true;
+      usedEngine = 'tinyasr';
       rawTranscript = preTranscribedText.trim();
-    } else if (!apiKey && cfg.offlineFallback) {
+    } else if (forceLocal || (!apiKey && cfg.offlineFallback)) {
       usedOffline = true;
+      usedEngine = 'whisper';
       rawTranscript = await transcribeOffline({
         wavBuffer: wavBuf,
         whisperCppPath: cfg.whisperCppPath,
@@ -1085,9 +1121,10 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
     if (/invalid_media_file/i.test(err.message)) {
       return { empty: true, reason: `Groq rejected media (${wavBytes.byteLength} bytes)`, text: '', timings: { whisperMs: Date.now() - t0, llmMs: 0, pasteMs: 0, totalMs: Date.now() - t0 } };
     }
-    if (cfg.offlineFallback) {
+    if (!forceGroq && cfg.offlineFallback) {
       try {
         usedOffline = true;
+        usedEngine = 'whisper';
         whisperWarning = `Used offline fallback after Groq error: ${err.message}`;
         rawTranscript = await transcribeOffline({
           wavBuffer: wavBuf,
@@ -1144,6 +1181,22 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
       finalText = await runCleanupLLM({
         text: instruction,
         apiKey,
+        selectedText,
+        isCommand: true
+      });
+    } catch (err) {
+      cleanupWarning = err.message;
+      finalText = instruction;
+    }
+  } else if (wakeMatch && usedOffline && cfg.localLlmEnabled) {
+    isCommand = true;
+    const instruction = wakeMatch[1].trim();
+    const selectedText = cfg.autoPaste ? await grabSelectedText() : '';
+    try {
+      finalText = await runLocalCleanupLLM({
+        baseUrl: cfg.localLlmUrl,
+        model: cfg.localLlmModel,
+        text: instruction,
         selectedText,
         isCommand: true
       });
@@ -1235,8 +1288,32 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
         cleanupWarning = err.message;
       }
     } else if (usedOffline && cfg.aiClean !== false && inferredMode !== 'raw' && working) {
-      working = deterministicClean(working);
-      working = applyDictionary(working, state.dict);
+      if (cfg.localLlmEnabled) {
+        try {
+          working = await runLocalCleanupLLM({
+            baseUrl: cfg.localLlmUrl,
+            model: cfg.localLlmModel,
+            text: working,
+            mode: inferredMode,
+            customPrompt: effectiveCustomPrompt,
+            dictTerms,
+            isCommand: false,
+            appContext: appCtx,
+            surroundingText,
+            pinnedLangs: cfg.pinnedLangs,
+            codeSwitchPreserve: cfg.codeSwitchPreserve !== false,
+            styleMemory: cfg.adaptiveStyle !== false ? (state.styleMemory || []) : [],
+            cleanupIntensity: cfg.cleanupIntensity || 'balanced'
+          });
+          working = applyDictionary(working, state.dict);
+        } catch (err) {
+          cleanupWarning = `Local LLM fallback: ${err.message}`;
+          working = applyDictionary(deterministicClean(working), state.dict);
+        }
+      } else {
+        working = deterministicClean(working);
+        working = applyDictionary(working, state.dict);
+      }
     }
 
     finalText = restoreTokens(working);
@@ -1254,6 +1331,7 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
     text: finalText,
     durationSec: Number(durationSec || 0),
     words,
+    engine: usedEngine,
     incognito: Boolean(cfg.incognitoMode)
   };
 
@@ -1266,8 +1344,8 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
 
   // 4. Copy / Auto-Paste (+ optional Restore Previous Clipboard)
   const tPaste = Date.now();
-  let pasteResult = { pasted: false, method: isVoiceAction ? 'voice-action' : 'none' };
-  if (finalText && !isVoiceAction) {
+  let pasteResult = { pasted: false, method: isVoiceAction ? 'voice-action' : (skipPaste ? 'note-only' : 'none') };
+  if (finalText && !isVoiceAction && !skipPaste) {
     if (cfg.autoPaste) {
       const shouldRestore = cfg.restoreClipboard !== false;
       const prevClip = shouldRestore ? await readClipboard() : '';
@@ -1303,6 +1381,7 @@ ipcMain.handle('dictation:process', async (_, { wavBytes, filename, mimeType, du
     entry,
     pasteResult,
     timings,
+    usedEngine,
     cleanupWarning,
     state: nextState
   };

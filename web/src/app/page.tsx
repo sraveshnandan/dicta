@@ -40,7 +40,7 @@ const SOFTWARE_JSON_LD = {
   name: 'Dicta',
   applicationCategory: 'ProductivityApplication',
   operatingSystem: 'Linux, Windows, macOS',
-  softwareVersion: '1.4.2',
+  softwareVersion: '1.5.0',
   license: 'https://opensource.org/licenses/MIT',
   url: 'https://dicta-orpin.vercel.app',
   downloadUrl: 'https://github.com/sraveshnandan/dicta/releases/latest',

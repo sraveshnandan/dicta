@@ -1,0 +1,17 @@
+PackageIdentifier: SraveshNandan.Dicta
+PackageVersion: 1.5.0
+PackageLocale: en-US
+Publisher: Sravesh Nandan
+PublisherUrl: https://github.com/sraveshnandan/dicta
+PackageName: Dicta
+PackageUrl: https://dicta-orpin.vercel.app
+License: MIT
+LicenseUrl: https://github.com/sraveshnandan/dicta/blob/main/LICENSE
+ShortDescription: Open-source voice dictation & AI cleanup (Groq Whisper + 100% on-device TinyASR)
+Installers:
+  - Architecture: x64
+    InstallerType: nullsoft
+    InstallerUrl: https://github.com/sraveshnandan/dicta/releases/download/v1.5.0/Dicta.Setup.1.5.0.exe
+    InstallerSha256: REPLACE_WITH_SHA256_FROM_RELEASE
+ManifestType: singleton
+ManifestVersion: 1.6.0
