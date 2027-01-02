@@ -731,6 +731,9 @@ test('Phase 3 Trusted Release & Packaging: macOS entitlements, SHA-256 checksums
   assert.ok(wf.includes('SHA256SUMS-'));
   assert.ok(wf.includes('APPLE_APP_SPECIFIC_PASSWORD'));
   assert.ok(wf.includes('signpath/github-action-submit-signing-request@v3'));
+  assert.ok(wf.includes('microsoft-store-appx'));
+  assert.equal(pkg.build?.appx?.identityName, 'SraveshNandan.DictaVoiceDictation');
+  assert.equal(pkg.scripts['dist:win:store'], 'electron-builder --win appx --x64 --publish never');
 
   assert.ok(fs.existsSync(path.join(rootDir, 'scripts/packaging/PKGBUILD')));
   assert.ok(fs.existsSync(path.join(rootDir, 'scripts/packaging/dicta.rb')));

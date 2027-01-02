@@ -74,6 +74,20 @@ jobs:
           MAYBE_APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           MAYBE_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
+      - name: Build Microsoft Store AppX (unsigned for Partner Center)
+        if: matrix.os == 'windows-latest'
+        run: npm run dist:win:store
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Microsoft Store AppX artifact
+        if: matrix.os == 'windows-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: microsoft-store-appx
+          path: dist/*.appx
+          if-no-files-found: error
+
       - name: Upload Windows artifact for SignPath
         id: upload_win
         if: matrix.os == 'windows-latest' && vars.SIGNPATH_ENABLED == 'true'
