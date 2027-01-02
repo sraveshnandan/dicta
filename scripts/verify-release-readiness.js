@@ -33,6 +33,13 @@ check(
     pkg.build?.mac?.entitlementsInherit === 'scripts/entitlements.mac.plist'
 );
 
+check(
+  'package.json build.appx configures Microsoft Store Product Identity',
+  pkg.build?.appx?.identityName === 'SraveshNandan.DictaVoiceDictation' &&
+    pkg.build?.appx?.publisher === 'CN=C97B1F01-67E1-4BAA-9CF3-553918FC56C8' &&
+    pkg.build?.appx?.publisherDisplayName === 'Sravesh Nandan'
+);
+
 // 2. GitHub Actions Release Workflow (Checksums + Provenance + Signing)
 const wfPath = path.join(rootDir, '.github', 'workflows', 'release.yml');
 const wf = fs.existsSync(wfPath) ? fs.readFileSync(wfPath, 'utf8') : '';
